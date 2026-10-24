@@ -1,0 +1,17 @@
+# Ultralytics dataset spec for the Rescue Swarm detector.
+# One class: a person to be rescued (standing, sitting, or prone).
+# Fill `path` with where your prepared dataset lives, in YOLO format:
+#
+#   dataset/
+#     images/train/*.jpg   labels/train/*.txt
+#     images/val/*.jpg     labels/val/*.txt
+#
+# Each label line: `0 cx cy w h`  (class 0, box centre + size, normalised 0-1).
+# See DATASET.md for how to get and convert real aerial SAR data.
+
+path: ../dataset        # root, relative to this file (edit to your path)
+train: images/train
+val: images/val
+
+names:
+  0: person

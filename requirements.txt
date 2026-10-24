@@ -1,0 +1,16 @@
+# The brain itself (run.py, evaluate.py, fly.py --fake, the tests, the replay
+# viewer) needs NOTHING beyond the Python standard library.
+# Install only what the optional piece you use needs.
+
+# Live simulator (visualize.py); pillow only for --gif export
+matplotlib>=3.7
+pillow>=10.0
+
+# Phase 1 real detection / training (detect_image.py, train/)
+ultralytics>=8.3.0        # YOLO26 support; upgrade if yolo26*.pt won't download
+opencv-python>=4.9
+numpy>=1.24
+# torch comes with ultralytics; for a GPU install the CUDA build from pytorch.org
+
+# Flying ArduPilot SITL or real drones (fly.py --mavlink)
+pymavlink>=2.4
