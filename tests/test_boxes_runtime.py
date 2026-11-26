@@ -130,6 +130,7 @@ class TestSchemaAndService(unittest.TestCase):
             kinds.append(schema.decode(rx.recvfrom(65536)[0])["type"])
         self.assertIn("detections", kinds)
         self.assertEqual(kinds[0], "status")
+        rx.close()
         logs = list((tmp / "logs").glob("*.jsonl"))
         self.assertEqual(len(logs), 1)
         self.assertGreaterEqual(len(logs[0].read_text().splitlines()), 4)

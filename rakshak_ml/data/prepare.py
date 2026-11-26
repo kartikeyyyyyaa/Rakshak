@@ -148,6 +148,14 @@ def build(cfg, out, verbose=True):
                 continue
             raise FileNotFoundError(f"{src['name']}: {src['path']}")
         samples = read_source(src)
+        cap = src.get("max_images")      # caps TRAINING images only
+        if cap:
+            tr = [x for x in samples if assign_split(src, x.group, split_cfg) == "train"]
+            rest = [x for x in samples if assign_split(src, x.group, split_cfg) != "train"]
+            if len(tr) > cap:
+                pool = [x for x in tr if x.boxes] or tr      # prefer images with people
+                pool.sort(key=lambda x: _h("cap", x.image, t.get("seed", 0)))
+                samples = pool[:cap] + rest
         s0 = base_scale(src, samples, t)
         if s0 > t.get("max_upscale", 2.0):
             print(f"[warn] {src['name']}: needs x{s0:.2f} upscale (> max_upscale); "

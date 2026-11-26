@@ -110,7 +110,8 @@ class TestBuild(unittest.TestCase):
                "sources": [dict(name="own", path=str(tmp / "raw"), format="yolo",
                                 classes="own", group="parent", gsd_cm=1.5, calib=True)]}
         out = build(cfg, tmp / "built", verbose=False)
-        rows = list(csv.DictReader(open(out / "manifest.csv")))
+        with open(out / "manifest.csv") as f:
+            rows = list(csv.DictReader(f))
         self.assertTrue(rows)
         self.assertEqual({r["split"] for r in rows}, {"train", "val"})
         self.assertNotIn("own/sess3", {r["group"] for r in rows})   # test never tiled

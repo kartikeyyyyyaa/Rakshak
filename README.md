@@ -39,11 +39,18 @@ Two stages, matching the mission strategy:
   training scale (2 tiles). Its precision-first threshold decides whether a
   person is really there before a kit is released.
 
-## Quick start
+## Train on Google Colab (free GPU)
+
+[**Open `notebooks/train_colab.ipynb` in Colab**](https://colab.research.google.com/github/d-suyash/rakshak-ml/blob/main/notebooks/train_colab.ipynb).
+It downloads the public datasets ([docs/DATASETS.md](docs/DATASETS.md)), trains, compares the
+result with the off-the-shelf model on held-out frames, and pushes the model only if it is
+better. It survives Colab disconnects. Setup: [docs/COLAB.md](docs/COLAB.md).
+
+## Quick start (any machine)
 
 ```bash
 pip install -e ".[train]"
-python -m unittest discover -s tests -t .                   # 24 tests, no GPU needed
+python -m unittest discover -s tests -t .                   # 31 tests, no GPU needed
 python -m rakshak_ml.data.prepare --config configs/datasets.yaml --out data/built
 python -m rakshak_ml.train --config configs/train.yaml
 python -m rakshak_ml.evaluate --weights runs/sar/weights/selected.pt --frames data/built/test_frames
@@ -63,7 +70,9 @@ The full step-by-step, with a gate at each step, is in
 | Hailo HEF export | ✅ code done. Needs a Linux x86_64 machine with the Hailo DFC |
 | Perception service (camera, UDP schema, status, preview, frame capture) | ✅ done, replay-tested. Pi camera path needs the hardware |
 | On-device benchmark | ✅ done. Run on the Pi + HAT |
-| **Mission model** | ⏳ needs our own flight data and a GPU run. See [docs/DATA_COLLECTION.md](docs/DATA_COLLECTION.md) |
+| Colab training notebook (public datasets, resume, compare, publish-if-better) | ✅ done, flow verified end to end on CPU with real VisDrone data |
+| **Public-data model** | ⏳ run the Colab notebook (`public_v1`) |
+| **Mission model** | ⏳ needs our own flight data. See [docs/DATA_COLLECTION.md](docs/DATA_COLLECTION.md) |
 
 There is no mission model in `models/deploy/` yet, by design: a model
 trained without our own flights would give false confidence. The pipeline
@@ -78,11 +87,12 @@ the quads may not need a HAT.
 
 ```
 configs/      datasets.yaml  train.yaml  eval.yaml  deploy.yaml  examples/
-rakshak_ml/   boxes.py classes.py train.py evaluate.py export.py bench.py
-              data/      formats.py prepare.py synthetic.py
+rakshak_ml/   boxes.py classes.py train.py evaluate.py compare.py export.py bench.py colab.py
+              data/      formats.py prepare.py fetch.py synthetic.py
               runtime/   backends.py detector.py sources.py service.py schema.py
 deploy/       systemd unit for the Pi
-docs/         HANDOFF  WORKFLOW  DATA_COLLECTION  ANNOTATION_GUIDE  MODEL_CARD  results/
+notebooks/    train_colab.ipynb
+docs/         HANDOFF  WORKFLOW  COLAB  DATASETS  DATA_COLLECTION  ANNOTATION_GUIDE  MODEL_CARD  results/
 tests/        unit + end-to-end tests (synthetic data, fake backends)
 ```
 

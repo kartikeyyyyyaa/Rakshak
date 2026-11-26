@@ -67,8 +67,22 @@ def group_of(rel_path, rule, source_name):
     raise ValueError(f"unknown group rule {rule!r}")
 
 
+PERSON_WORDS = ("person", "people", "human", "pedestrian", "swimmer", "victim")
+
+
 def _person_pose(cls, classes):
-    """Map a source class to (is_person, is_ignore, pose)."""
+    """Map a source class to (is_person, is_ignore, pose).
+
+    classes: "own"     our 5-class scheme (rakshak_ml.classes)
+             "all"     every box is a person
+             "match"   class NAME contains a person word (PERSON_WORDS)
+             [names]   these class names / ids are persons
+    """
+    if classes == "all":
+        return True, False, POSE_UNKNOWN
+    if classes == "match":
+        n = str(cls).lower()
+        return any(w in n for w in PERSON_WORDS), False, POSE_UNKNOWN
     if classes == "own":
         cls = int(cls)
         if cls == IGNORE:
@@ -87,7 +101,9 @@ def _walk_images(root):
                 yield Path(dirpath) / f
 
 
-def read_yolo(root, classes, group_rule, name, images_dir="images", labels_dir="labels"):
+def read_yolo(root, classes, group_rule, name, images_dir="images", labels_dir="labels",
+              names=None):
+    """names: optional {id: class name} so `classes` can refer to names."""
     root = Path(root)
     img_root = root / images_dir
     for img in _walk_images(img_root):
@@ -101,6 +117,8 @@ def read_yolo(root, classes, group_rule, name, images_dir="images", labels_dir="
                 if len(parts) < 5:
                     continue
                 c, cx, cy, bw, bh = parts[0], *map(float, parts[1:5])
+                if names is not None and classes != "own":
+                    c = names.get(int(c), c)
                 person, ign, pose = _person_pose(c, classes)
                 b = GTBox((cx - bw / 2) * w, (cy - bh / 2) * h,
                           (cx + bw / 2) * w, (cy + bh / 2) * h, pose if pose is not None else -1)
@@ -198,7 +216,35 @@ def read_visdrone(root, classes, group_rule, name, images_dir="images",
                      name, ignore, w, h)
 
 
-READERS = {"yolo": read_yolo, "voc": read_voc, "coco": read_coco, "visdrone": read_visdrone}
+def read_roboflow(root, classes, group_rule, name, splits=("train", "valid", "test")):
+    """Roboflow "YOLOv8" export: <root>/data.yaml + <split>/images, <split>/labels.
+
+    Each Roboflow split becomes its own group, "<name>/<split>", so configs
+    can route it with split.val_groups / split.test_groups. A split whose
+    images have no labels at all (e.g. a hidden challenge test set) is
+    skipped: scoring it would count every detection as a false alarm.
+    """
+    import yaml
+    root = Path(root)
+    meta = yaml.safe_load((root / "data.yaml").read_text())
+    names = meta.get("names", {})
+    if isinstance(names, list):
+        names = dict(enumerate(names))
+    for sp in splits:
+        if not (root / sp / "images").exists():
+            continue
+        lbl_dir = root / sp / "labels"
+        if not lbl_dir.exists() or not any(f.stat().st_size for f in lbl_dir.glob("*.txt")):
+            print(f"[skip] {name}/{sp}: no labels")
+            continue
+        for smp in read_yolo(root / sp, classes, "source", name, names=names):
+            smp.group = f"{name}/{sp}" if group_rule == "source" else group_of(
+                Path(smp.image).relative_to((root / sp / "images").resolve()), group_rule, name)
+            yield smp
+
+
+READERS = {"yolo": read_yolo, "voc": read_voc, "coco": read_coco, "visdrone": read_visdrone,
+           "roboflow": read_roboflow}
 
 
 def read_source(cfg):

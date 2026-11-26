@@ -11,7 +11,8 @@ pip install -e ".[train]"            # training machine
 python -m unittest discover -s tests -t .
 ```
 
-Training needs a GPU. A free Colab or Kaggle T4 is enough for YOLO26n/s on
+Training needs a GPU. **Easiest: the Colab notebook does steps 1–6 for you**
+([docs/COLAB.md](COLAB.md)). By hand: a free Colab or Kaggle T4 is enough for YOLO26n/s on
 a few thousand tiles: about 1–2 min per epoch, versus about 4 min per epoch
 on a 2-core CPU for only 15% of the VisDrone check set. Mount the dataset
 folder, clone this repo, run the same commands.

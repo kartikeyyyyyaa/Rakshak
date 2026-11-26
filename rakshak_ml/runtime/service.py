@@ -80,6 +80,19 @@ def _preview(frame, dets, width, quality):
 
 def run(cfg, drone, role, source=None, weights=None, height=None, max_frames=None,
         backend=None):
+    """Run the loop; returns the number of frames processed (replay mode)."""
+    res = {}
+    try:
+        return _run(cfg, drone, role, source, weights, height, max_frames, backend, res)
+    finally:
+        for k in ("sock", "log"):
+            try:
+                res[k].close()
+            except Exception:
+                pass
+
+
+def _run(cfg, drone, role, source, weights, height, max_frames, backend, res):
     import cv2
     from rakshak_ml.runtime.backends import load_backend
     from rakshak_ml.runtime.sources import ImageFolderSource, PiCameraSource, VideoFileSource
@@ -91,14 +104,14 @@ def run(cfg, drone, role, source=None, weights=None, height=None, max_frames=Non
         {"scout_conf": 0.25, "confirm_conf": 0.5}
     conf = thr["scout_conf"] if role == "scout" else thr["confirm_conf"]
 
-    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock = res["sock"] = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     dest = (oc["udp_host"], oc["udp_port"])
     prev_dest = (oc["udp_host"], oc["preview_udp_port"]) if oc.get("preview_udp_port") else None
     log_dir = Path(oc["log_dir"])
     log_dir.mkdir(parents=True, exist_ok=True)
     save_dir = Path(oc["save_dir"]) / f"{drone}_{time.strftime('%Y%m%d_%H%M%S')}"
     save_dir.mkdir(parents=True, exist_ok=True)
-    log = open(log_dir / f"{drone}_{role}_{time.strftime('%Y%m%d_%H%M%S')}.jsonl", "a")
+    log = res["log"] = open(log_dir / f"{drone}_{role}_{time.strftime('%Y%m%d_%H%M%S')}.jsonl", "a")
 
     def send(msg):
         b = schema.encode(msg)

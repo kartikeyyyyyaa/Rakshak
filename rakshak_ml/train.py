@@ -44,11 +44,40 @@ def _val_frames_index(data_yaml):
     return vf if vf.exists() else None
 
 
+def checkpoint_state(path):
+    """None (no checkpoint), "running" (resumable) or "finished".
+
+    Ultralytics strips the optimiser and sets epoch = -1 when a run ends.
+    """
+    path = Path(path)
+    if not path.exists():
+        return None
+    import torch
+    ck = torch.load(path, map_location="cpu", weights_only=False)
+    running = ck.get("optimizer") is not None and ck.get("epoch", -1) >= 0
+    return "running" if running else "finished"
+
+
 def train(cfg, overrides=None):
     from ultralytics import YOLO
-    import ultralytics
     cfg = {**cfg, **{k: v for k, v in (overrides or {}).items() if v is not None}}
     aug = cfg.get("augment", {})
+    wdir = Path(cfg.get("project", "runs")).resolve() / cfg["name"] / "weights"
+    state = checkpoint_state(wdir / "last.pt") if cfg.get("resume") else None
+    if state == "running":
+        # Colab disconnected mid-run: continue it. Ultralytics restores the
+        # epoch, optimiser and every training argument from the checkpoint.
+        print(f"[train] resuming {wdir / 'last.pt'}")
+        results = YOLO(str(wdir / "last.pt")).train(resume=True)
+        return _finish(cfg, results)
+    if state == "finished":
+        # Run-all after training already completed. Do NOT call train(resume=True)
+        # here: Ultralytics then silently starts a NEW run on its default
+        # dataset (coco8) and that model would be picked up as ours.
+        print(f"[train] {cfg['name']} already finished")
+        if (wdir / "selected.pt").exists():
+            return wdir / "selected.pt"
+        return _finish(cfg, None)
     model = YOLO(cfg["model"])
     results = model.train(
         data=cfg["data"], epochs=cfg["epochs"], patience=cfg["patience"],
@@ -58,8 +87,13 @@ def train(cfg, overrides=None):
         exist_ok=True, cos_lr=cfg.get("cos_lr", True),
         close_mosaic=cfg.get("close_mosaic", 10), fraction=cfg.get("fraction", 1.0),
         plots=True, **aug)
-    run_dir = Path(results.save_dir) if results is not None else \
-        Path(cfg.get("project", "runs")) / cfg["name"]
+    return _finish(cfg, results)
+
+
+def _finish(cfg, results):
+    import ultralytics
+    run_dir = Path(results.save_dir) if getattr(results, "save_dir", None) else \
+        Path(cfg.get("project", "runs")).resolve() / cfg["name"]
     wdir = run_dir / "weights"
     best, last = wdir / "best.pt", wdir / "last.pt"
     selected = best if best.exists() else last
@@ -108,13 +142,16 @@ def main():
     ap.add_argument("--name")
     ap.add_argument("--workers", type=int)
     ap.add_argument("--fraction", type=float, help="train on this share of tiles (smoke tests)")
+    ap.add_argument("--project", help="where runs are saved (e.g. a Google Drive folder)")
+    ap.add_argument("--resume", action="store_true", help="continue <project>/<name> if it exists")
     ap.add_argument("--eval-config", default="configs/eval.yaml")
     ap.add_argument("--deploy-config", default="configs/deploy.yaml")
     a = ap.parse_args()
     cfg = yaml.safe_load(Path(a.config).read_text())
     train(cfg, dict(data=a.data, model=a.model, epochs=a.epochs, batch=a.batch,
                     device=a.device, name=a.name, workers=a.workers, fraction=a.fraction,
-                    eval_config=a.eval_config, deploy_config=a.deploy_config))
+                    eval_config=a.eval_config, deploy_config=a.deploy_config,
+                    project=a.project, resume=a.resume or None))
 
 
 if __name__ == "__main__":

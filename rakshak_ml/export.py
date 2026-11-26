@@ -37,9 +37,8 @@ def export_hailo(weights, calib, arch="hailo8", imgsz=640):
         raise SystemExit("Hailo compilation needs Linux x86_64 with the Hailo Dataflow "
                          "Compiler (DFC v3.x for Hailo-8/8L). It cannot run on the Pi. "
                          "Install the DFC wheel from the Hailo Developer Zone.")
-    try:
-        import hailo_sdk_client  # noqa: F401
-    except ImportError:
+    import importlib.util
+    if importlib.util.find_spec("hailo_sdk_client") is None:
         raise SystemExit("hailo_sdk_client not importable: pip install the Hailo Dataflow "
                          "Compiler wheel (hailo_dataflow_compiler-3.x) first.")
     from ultralytics import YOLO
