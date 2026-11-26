@@ -1,0 +1,19 @@
+# systemd unit for the perception service. Install on each drone's Pi:
+#   sudo cp deploy/rakshak-perception@.service /etc/systemd/system/
+#   sudo systemctl enable --now rakshak-perception@scout-D1
+# The instance name is <role>-<drone>, e.g. scout-D1, confirm-D2, confirm-D3.
+[Unit]
+Description=RakshakX perception (%i)
+After=network.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/rakshak-ml
+ExecStart=/bin/bash -c 'R=%i; exec /home/pi/rakshak-ml/.venv/bin/python -m rakshak_ml.runtime.service --config configs/deploy.yaml --role "$${R%%-*}" --drone "$${R#*-}"'
+Restart=always
+RestartSec=2
+Nice=-5
+
+[Install]
+WantedBy=multi-user.target

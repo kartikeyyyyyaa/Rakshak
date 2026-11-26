@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+/.venv/
+*.egg-info/
+/data/
+/runs/
+/reports/
+/logs/
+/captures/
+/*.pt
+*.onnx
+!/models/deploy/*.onnx
+.DS_Store

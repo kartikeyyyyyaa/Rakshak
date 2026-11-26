@@ -1,0 +1,35 @@
+# Training recipe for `python -m rakshak_ml.train`.
+# Defaults are chosen for small, overhead, orientation-free people on tiles.
+
+data: data/built/data.yaml
+model: yolo26n.pt          # yolo26s.pt if the Hailo benchmark leaves room
+name: sar
+project: runs
+epochs: 150
+patience: 40
+imgsz: 640                 # tiles are 640 -- train at native scale (no resizing)
+batch: -1                  # auto: fill ~60 % of GPU memory
+device: null               # null = auto; "0" for GPU 0; "cpu"
+workers: 8
+seed: 0
+fraction: 1.0            # share of training tiles used (lower only for smoke tests)
+cos_lr: true
+close_mosaic: 15
+
+augment:
+  mosaic: 1.0
+  copy_paste: 0.3          # more scattered small people per tile
+  scale: 0.25              # mild: prepare.py already jitters scale +/-15 %
+  translate: 0.1
+  degrees: 15.0            # nadir imagery: no "up"
+  fliplr: 0.5
+  flipud: 0.5              # valid from straight above
+  hsv_h: 0.015
+  hsv_s: 0.6
+  hsv_v: 0.45              # glare on water, cloud shadow
+  erasing: 0.0
+
+# After training, both best.pt and last.pt are evaluated on full frames
+# (val groups) with the mission metrics; the one with higher recall at the
+# false-alarm budget is copied to weights/selected.pt.
+select_by_mission_metrics: true

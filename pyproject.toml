@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rakshak-ml"
+version = "0.1.0"
+description = "RakshakX survivor detection: data, training, evaluation, export and on-drone runtime"
+requires-python = ">=3.9"
+dependencies = [
+    "numpy>=1.24",
+    "opencv-python-headless>=4.8",
+    "pillow>=10.0",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+train = ["ultralytics>=8.4.0", "onnx>=1.16", "onnxruntime>=1.18"]
+# On the Pi: sudo apt install python3-picamera2 hailo-all  (system packages,
+# create the venv with --system-site-packages), then pip install -e ".[pi]"
+pi = ["ultralytics>=8.4.0"]
+
+[tool.setuptools.packages.find]
+include = ["rakshak_ml*"]
