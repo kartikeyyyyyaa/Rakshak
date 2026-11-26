@@ -50,7 +50,7 @@ better. It survives Colab disconnects. Setup: [docs/COLAB.md](docs/COLAB.md).
 
 ```bash
 pip install -e ".[train]"
-python -m unittest discover -s tests -t .                   # 31 tests, no GPU needed
+python -m unittest discover -s tests -t .                   # 32 tests, no GPU needed
 python -m rakshak_ml.data.prepare --config configs/datasets.yaml --out data/built
 python -m rakshak_ml.train --config configs/train.yaml
 python -m rakshak_ml.evaluate --weights runs/sar/weights/selected.pt --frames data/built/test_frames
@@ -83,11 +83,36 @@ data is essential. A CPU alone runs the 40 m scout stage at 0.88 frames/s
 (the HAT is needed). The 15 m confirm stage runs at 6 frames/s on CPU, so
 the quads may not need a HAT.
 
+## Demo: see what the detector sees
+
+```bash
+# held-out frames with labels: GREEN found, YELLOW missed, RED false alarm
+python -m rakshak_ml.demo --weights yolo26n.pt --source data/built_visdrone_check/test_frames --out demo/baseline
+
+# before vs after, side by side on the same frames
+python -m rakshak_ml.demo --weights yolo26n.pt --compare runs/sar/weights/selected.pt \
+    --source data/built/test_frames --out demo/before_after
+
+# your own drone video or photos (no labels): boxes only
+python -m rakshak_ml.demo --weights selected.pt --source flight.mp4 --height 40 --out demo/flight
+```
+
+Each run writes `demo.mp4` (H.264, plays in PowerPoint), `frames/` (one annotated still per
+frame, for slides), `summary.png` (grid of the busiest frames) and `summary.json` (totals). A
+strip of zoomed crops under every frame shows the small people, which are invisible in a
+downscaled full frame.
+
+![Before/after demo on real VisDrone frames](docs/results/demo/visdrone_before_after_summary.jpg)
+
+*Real held-out VisDrone frames (urban, oblique: not our mission). Left: off-the-shelf COCO
+model. Right: after only 3 CPU epochs on 15% of the data (a pipeline check, not our model).
+Yellow boxes are people still missed.*
+
 ## Repo layout
 
 ```
 configs/      datasets.yaml  train.yaml  eval.yaml  deploy.yaml  examples/
-rakshak_ml/   boxes.py classes.py train.py evaluate.py compare.py export.py bench.py colab.py
+rakshak_ml/   boxes.py classes.py train.py evaluate.py compare.py demo.py export.py bench.py colab.py
               data/      formats.py prepare.py fetch.py synthetic.py
               runtime/   backends.py detector.py sources.py service.py schema.py
 deploy/       systemd unit for the Pi

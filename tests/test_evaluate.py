@@ -88,3 +88,54 @@ class TestEvaluateEndToEnd(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestDemo(unittest.TestCase):
+    def test_demo_renders_video_stills_and_summary(self):
+        import cv2
+        from rakshak_ml.boxes import tiles
+        from rakshak_ml.demo import run_demo
+        from rakshak_ml.runtime.backends import FakeBackend
+        tmp = Path(tempfile.mkdtemp())
+        fdir = tmp / "test_frames"
+        fdir.mkdir()
+        W, H = 1280, 720
+        people = [[100, 100, 175, 120, 0], [700, 400, 720, 470, 2]]
+        index = []
+        for i in range(3):
+            cv2.imwrite(str(fdir / f"f{i}.jpg"), np.full((H, W, 3), 70, np.uint8))
+            index.append(dict(image=f"test_frames/f{i}.jpg", source="s", group="g", width=W,
+                              height=H, gsd_cm=2.25, boxes=people, ignore=[]))
+        (fdir / "index.json").write_text(json.dumps(index))
+        rects = tiles(W, H)
+
+        def make(found_both, false_alarm):
+            st = {"i": 0}
+
+            def fn(_):
+                x0, y0, x1, y1 = rects[st["i"] % len(rects)]
+                st["i"] += 1
+                out = [(b[0] - x0, b[1] - y0, b[2] - x0, b[3] - y0, 0.9, 0)
+                       for b in people[:2 if found_both else 1]
+                       if b[0] >= x0 and b[2] <= x1 and b[1] >= y0 and b[3] <= y1]
+                if false_alarm and x0 == 0 and y0 == 0:
+                    out.append((300, 300, 320, 340, 0.8, 0))
+                return out
+            return FakeBackend(fn)
+
+        dp = dict(train_gsd_cm=2.25, tile=640, overlap=0.2)
+        totals = run_demo("a", fdir, tmp / "out", compare="b", conf=0.5, deploy=dp,
+                          names=("before", "after"), width=960,
+                          backends=(make(False, True), make(True, False)))
+        before, after = totals
+        self.assertEqual((before["found"], before["missed"], before["false_alarms"]), (3, 3, 3))
+        self.assertEqual((after["found"], after["missed"], after["false_alarms"]), (6, 0, 0))
+        out = tmp / "out"
+        self.assertEqual(len(list((out / "frames").glob("*.jpg"))), 3)
+        self.assertGreater((out / "demo.mp4").stat().st_size, 0)
+        self.assertTrue((out / "summary.png").exists())
+        s = json.loads((out / "summary.json").read_text())
+        self.assertEqual(s["models"][1]["recall"], 1.0)
+        self.assertEqual(s["per_frame"][0]["after"]["found"], 2)
+        frame = cv2.imread(str(next((out / "frames").glob("*.jpg"))))
+        self.assertEqual(frame.shape[1], 960)
