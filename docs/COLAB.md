@@ -2,6 +2,16 @@
 
 [**Open the notebook in Colab**](https://colab.research.google.com/github/d-suyash/rakshak-ml/blob/main/notebooks/train_colab.ipynb)
 
+## Step 0: download all datasets to Drive (once, optional but recommended)
+
+[**Open the download notebook in Colab**](https://colab.research.google.com/github/d-suyash/rakshak-ml/blob/main/notebooks/download_datasets.ipynb)
+
+*Runtime → Run all*. It downloads HERIDAL, UAV-SAR-Human, KIOS, SeaDronesSee and VisDrone
+**one after another** into *My Drive › rakshak › cache*. It skips anything already there,
+resumes interrupted files, retries failures, checks Drive space first, and prints a summary.
+No GPU needed. The three Roboflow datasets need `ROBOFLOW_API_KEY` in Colab Secrets. Once
+they're in Drive, the training notebook needs no key for them.
+
 ## One-time setup (about 10 minutes)
 
 1. **Roboflow key** (free): sign up at roboflow.com → *Settings → API Keys* → copy the private key.

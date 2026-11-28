@@ -30,8 +30,15 @@ def build_config(selection, work, cache=None, roboflow_key=None, own_zips=(), ex
         sources += fetch.fetch_visdrone(raw / "visdrone", vd, cache_dir=cache)
     for name in ("heridal", "seadronessee", "uav_sar_human"):
         if name in selection:
+            cached = Path(cache) / "roboflow" / f"{name}.zip" if cache else None
+            if cached and cached.exists():
+                # put there by notebooks/download_datasets.ipynb: no key needed
+                print(f"[data] {name}: using {cached}")
+                sources += fetch.fetch_local_zip(cached, raw / "roboflow", name)
+                continue
             if not roboflow_key:
-                raise SystemExit(f"{name} needs ROBOFLOW_API_KEY (Colab Secrets)")
+                raise SystemExit(f"{name}: not in Drive cache and no ROBOFLOW_API_KEY. Run "
+                                 "notebooks/download_datasets.ipynb or add the key")
             sources.append(fetch.fetch_roboflow(roboflow_key, name, raw / "roboflow"))
     if "kios" in selection:
         sources += fetch.fetch_kios(raw, cache_dir=cache)

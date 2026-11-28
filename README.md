@@ -45,12 +45,14 @@ Two stages, matching the mission strategy:
 It downloads the public datasets ([docs/DATASETS.md](docs/DATASETS.md)), trains, compares the
 result with the off-the-shelf model on held-out frames, and pushes the model only if it is
 better. It survives Colab disconnects. Setup: [docs/COLAB.md](docs/COLAB.md).
+To fetch every dataset into your Google Drive first, one after another, run
+[`notebooks/download_datasets.ipynb`](https://colab.research.google.com/github/d-suyash/rakshak-ml/blob/main/notebooks/download_datasets.ipynb).
 
 ## Quick start (any machine)
 
 ```bash
 pip install -e ".[train]"
-python -m unittest discover -s tests -t .                   # 32 tests, no GPU needed
+python -m unittest discover -s tests -t .                   # 38 tests, no GPU needed
 python -m rakshak_ml.data.prepare --config configs/datasets.yaml --out data/built
 python -m rakshak_ml.train --config configs/train.yaml
 python -m rakshak_ml.evaluate --weights runs/sar/weights/selected.pt --frames data/built/test_frames
@@ -113,10 +115,10 @@ Yellow boxes are people still missed.*
 ```
 configs/      datasets.yaml  train.yaml  eval.yaml  deploy.yaml  examples/
 rakshak_ml/   boxes.py classes.py train.py evaluate.py compare.py demo.py export.py bench.py colab.py
-              data/      formats.py prepare.py fetch.py synthetic.py
+              data/      formats.py prepare.py fetch.py download_all.py synthetic.py
               runtime/   backends.py detector.py sources.py service.py schema.py
 deploy/       systemd unit for the Pi
-notebooks/    train_colab.ipynb
+notebooks/    download_datasets.ipynb  train_colab.ipynb
 docs/         HANDOFF  WORKFLOW  COLAB  DATASETS  DATA_COLLECTION  ANNOTATION_GUIDE  MODEL_CARD  results/
 tests/        unit + end-to-end tests (synthetic data, fake backends)
 ```
