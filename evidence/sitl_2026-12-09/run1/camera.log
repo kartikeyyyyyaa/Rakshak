@@ -1,0 +1,12 @@
+hidden people: [(44, 254), (252, 77), (163, 135), (215, 237), (276, 130), (147, 216)]
+D1: watching tcp:127.0.0.1:5762
+D2: watching tcp:127.0.0.1:5772
+D3: watching tcp:127.0.0.1:5782
+D2: kit released at (147.0,216.5) alt 4.8 m, 0.05 m from the nearest person
+D3: kit released at (215.0,236.6) alt 4.8 m, 0.00 m from the nearest person
+D3: kit released at (252.0,76.5) alt 4.9 m, 0.02 m from the nearest person
+D2: kit released at (163.5,134.8) alt 4.8 m, 0.04 m from the nearest person
+D1: kit released at (44.3,254.2) alt 4.6 m, 0.02 m from the nearest person
+D3: kit released at (275.8,129.8) alt 4.8 m, 0.04 m from the nearest person
+
+Ground truth: 6/6 people got a kit within 3 m; 6 releases; errors [0.0, 0.02, 0.02, 0.04, 0.04, 0.05]

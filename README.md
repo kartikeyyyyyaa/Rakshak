@@ -1,5 +1,13 @@
 # Rescue Swarm Brain
 
+> **v2 (Dec 2026): see [STATUS.md](STATUS.md)** for what changed, the task-allocation
+> checklist (DESIGNED / IMPLEMENTED / SIM-VALIDATED / VALIDATED) and the open risks.
+> New in v2: rakshak-ml geometry fixes + perception link, organiser mission files and
+> polygon geofence (uploaded to ArduPilot), closed-loop wind-compensated delivery,
+> payload inventory, CPA traffic manager with pad slots, swarm protocol (seq/ack/epoch/CRC),
+> NIDAR scoring in `evaluate.py`, feasibility engine, geotag reports and a
+> single-operator GCS (`fly.py --gcs 8080`).
+
 The autonomous brain for the RakshakX / NIDAR flood search-and-rescue swarm.
 It covers perception, fusion, planning, the task auction, swarm messaging,
 safety and flight control. It also comes with three ways to watch it work:
@@ -16,8 +24,11 @@ cd rescue_brain
 python run.py                 # fly one mission (calm), print the log + result
 python run.py --all           # every scenario, one summary table
 python run.py --failsafe-test # fire each failsafe on cue
-python evaluate.py --seeds 25 # the scoreboard: mean metrics over many seeds
-python -m unittest discover -v   # 37 tests, all layers + whole missions
+python evaluate.py --seeds 25 # the scoreboard: mean metrics + NIDAR score over many seeds
+python -m unittest discover -v   # 98 tests, all layers + whole missions
+python feasibility.py --sweep    # can the fleet do 10 ha in 30 min? mass, energy, P(detect)
+python run.py dense --mission missions/sample_flood_zone.plan --report results/demo
+python fly.py --fake --gcs 8080 --realtime   # live single-operator GCS at http://localhost:8080
 ```
 
 ## Watch it
@@ -69,6 +80,19 @@ rescue_brain/
 │   ├── failsafes.py     the six required failsafes + operator commands
 │   ├── mesh.py          swarm messaging, heartbeats, loss detection, leader
 │   └── policy.py        seam for a learned advisor (trained later)
+│   ├── drop_model.py    v2: ballistic kit drop with drag + wind -> release point
+│   ├── payload.py       v2: kit inventory, release nonces, DELIVERED/UNVERIFIED/FAILED
+│   ├── traffic.py       v2: CPA conflicts, right of way, altitude layers, pad slots
+│   ├── protocol.py      v2: message envelope (seq, epoch, TTL, priority, ACK, CRC32)
+│   ├── scoring.py       v2: NIDAR 2.0 Final Mission score from a sim run
+│   ├── feasibility.py   v2: mass / thrust / endurance / coverage / time budget
+│   └── report.py        v2: geotags.csv / .geojson / mission_report.json
+├── mission/             v2: organiser mission-file loader (fail-closed) + polygon geometry
+├── gcs/                 v2: single-operator GCS (map, fleet, geotags, live video, ABORT/RECALL)
+├── flight/perception_link.py   v2: rakshak-ml UDP detections -> pose_at(t) -> world fixes
+├── hardware/            v2: fleet mass/propulsion/battery file for feasibility.py
+├── missions/            v2: sample organiser files (.plan, .kml, .csv)
+├── tools/sitl_camera.py v2: camera stand-in for ArduPilot SITL runs
 ├── detector/            YOLO26 wrapper, tiled inference, adapter into the brain
 ├── train/               detector fine-tuning script, data.yaml, DATASET.md
 └── tests/               unit + integration tests

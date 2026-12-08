@@ -20,6 +20,7 @@ class Detection:
     x: float          # observed world position (noisy)
     y: float
     confidence: float
+    decoy: bool = False   # sim truth only -- the brain never reads this
 
 
 class MockDetector:
@@ -46,4 +47,16 @@ class MockDetector:
             oy = s.y + world.rng.gauss(0, noise)
             conf = max(0.3, min(0.99, prob + world.rng.gauss(0, 0.05)))
             out.append(Detection(drone.id, ox, oy, conf))
+        # false alarms: decoys (tarps, logs, debris) fool the scout detector
+        for z in getattr(world, "decoys", []):
+            if dist(drone.x, drone.y, z.x, z.y) > r:
+                continue
+            if world.rng.random() > DECOY_DETECT_PROB:
+                continue
+            ox = z.x + world.rng.gauss(0, noise)
+            oy = z.y + world.rng.gauss(0, noise)
+            out.append(Detection(drone.id, ox, oy, 0.4, decoy=True))
         return out
+
+
+DECOY_DETECT_PROB = 0.25   # per 0.1 s step while a decoy is in view (scout threshold is recall-first)

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document>
+<Placemark><name>search area</name><Polygon><outerBoundaryIs><LinearRing><coordinates>
+77.4100000,23.2618203,0
+77.4124445,23.2620000,0
+77.4132267,23.2611915,0
+77.4129334,23.2593051,0
+77.4102933,23.2594847,0
+77.4100000,23.2618203,0
+</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>
+<Placemark><name>home</name><Point><coordinates>77.4116134,23.2595745,0</coordinates></Point></Placemark>
+</Document></kml>

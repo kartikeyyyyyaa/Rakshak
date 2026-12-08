@@ -49,6 +49,14 @@ def print_metrics(m):
           f"({m['kits_used']} kits used)")
     print(f"  coverage       : {m['coverage']}%")
     print(f"  drones recovered: {m['drones_alive']}/{m['drones_total']}")
+    if m.get("score_detail"):
+        sc = m["score_detail"]
+        print(f"  deliveries     : {m['deliveries']}  rejected false alarms: {m['rejected']}")
+        print(f"  kit error mean : {m['kit_error_mean']} m   rings {sc['rings']}")
+        print(f"  NIDAR score    : {sc['total']}/600  (detect {sc['detection']}, "
+              f"deliver {sc['delivery']}, collab {sc['collaboration']}, "
+              f"GCS {sc['single_gcs']}, fast {sc['fast_completion']}, "
+              f"penalties -{sc['penalties']})")
 
 
 def run_all(seed=0):
@@ -89,6 +97,20 @@ def run_failsafe_test(seed=0):
 
 
 def main(argv):
+    argv = list(argv)
+    if "--mission" in argv:                    # fly inside an organiser mission file
+        i = argv.index("--mission")
+        from mission import mission_file
+        m = mission_file.load(argv[i + 1])
+        mission_file.apply_to_config(m, config)
+        print(f"Mission file: {m.summary()}")
+        del argv[i:i + 2]
+        globals()["_MISSION"] = m
+    report_dir = None
+    if "--report" in argv:                     # write geotags.csv / .geojson / mission_report.json
+        i = argv.index("--report")
+        report_dir = argv[i + 1]
+        del argv[i:i + 2]
     args = [a for a in argv[1:] if not a.startswith("-")]
     flags = [a for a in argv[1:] if a.startswith("-")]
     if "--all" in flags:
@@ -107,6 +129,13 @@ def main(argv):
     swarm = run_one(name, verbose=verbose)
     print_log(swarm.world)
     print_metrics(swarm.metrics())
+    if report_dir:
+        from brain.report import write_report
+        from flight.geo import ArenaFrame
+        m = globals().get("_MISSION")
+        frame = m.frame if m else ArenaFrame.from_home(23.2599, 77.4126)
+        write_report(swarm, report_dir, frame=frame, mission=m)
+        print(f"\n  Report written to {report_dir}/ (mission_report.json, geotags.csv, geotags.geojson)")
 
 
 if __name__ == "__main__":

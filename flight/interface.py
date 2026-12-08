@@ -18,6 +18,9 @@ class Telemetry:
     armed: bool
     mode: str             # e.g. GUIDED, RTL, LAND
     landed: bool
+    roll: float = 0.0     # radians, right wing down = +
+    pitch: float = 0.0    # radians, nose up = +
+    yaw: float = 0.0      # radians, heading (0 = north)
 
 
 class FlightController:
@@ -44,6 +47,17 @@ class FlightController:
 
     def telemetry(self, drone_id) -> Telemetry:
         raise NotImplementedError
+
+    def pose_at(self, drone_id, t_frame, tilt=0.0):
+        """DronePose at a camera frame's exposure time, or None.
+
+        Default: the latest telemetry, assumed level. Controllers that see
+        attitude (MAVLink) override this with an interpolated pose.
+        """
+        from brain.camera import DronePose
+        t = self.telemetry(drone_id)
+        return DronePose(t.x, t.y, t.alt, yaw=t.yaw, tilt=tilt,
+                         roll=t.roll, pitch=t.pitch)
 
     def poll(self):
         """Pump incoming messages / advance time. Called once per tick."""

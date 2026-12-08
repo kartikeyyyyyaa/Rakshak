@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RakshakX GCS</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#0e1116; --panel:#161b22; --ink:#e6edf3; --ink2:#9da7b3; --ink3:#6b7681;
+          --line:#2a313b; --acc:#4ea8ff; --ok:#3fb950; --warn:#d29922; --bad:#f85149; --found:#f0883e; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:13px/1.4 system-ui, -apple-system, Segoe UI, sans-serif; }
+  header { display:flex; align-items:center; gap:16px; padding:10px 16px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:15px; margin:0; letter-spacing:.04em; }
+  .pill { padding:2px 8px; border-radius:10px; background:var(--panel); color:var(--ink2); font-size:12px; }
+  .grow { flex:1; }
+  button { font:600 13px system-ui; border:0; border-radius:6px; padding:8px 16px; cursor:pointer; color:#fff; }
+  #recall { background:var(--warn); } #abort { background:var(--bad); }
+  main { display:grid; grid-template-columns: minmax(0,1fr) 380px; gap:12px; padding:12px; height:calc(100vh - 54px); }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px; overflow:hidden; }
+  #mapwrap { position:relative; }
+  canvas { width:100%; height:100%; display:block; }
+  .side { display:flex; flex-direction:column; gap:12px; overflow:auto; }
+  h2 { font-size:11px; letter-spacing:.08em; color:var(--ink3); margin:0 0 6px; text-transform:uppercase; }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  td, th { padding:3px 4px; text-align:left; border-bottom:1px solid var(--line); font-size:12px; }
+  th { color:var(--ink3); font-weight:500; }
+  .video { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .video figure { margin:0; background:#000; border-radius:4px; aspect-ratio:16/9; position:relative; overflow:hidden; }
+  .video img { width:100%; height:100%; object-fit:cover; }
+  .video figcaption { position:absolute; left:4px; top:2px; font-size:11px; color:#fff; text-shadow:0 0 3px #000; }
+  .log div { font-size:11.5px; color:var(--ink2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ok { color:var(--ok); } .warn { color:var(--warn); } .bad { color:var(--bad); }
+</style>
+</head>
+<body>
+<header>
+  <h1>RAKSHAKX · RESCUE SWARM GCS</h1>
+  <span class="pill" id="clock">t = 0 s</span>
+  <span class="pill" id="cov">coverage 0%</span>
+  <span class="pill" id="link">link</span>
+  <span class="pill" id="out">running</span>
+  <span class="grow"></span>
+  <button id="recall" title="Every drone returns to the pad">RECALL</button>
+  <button id="abort" title="Every drone lands now">ABORT</button>
+</header>
+<main>
+  <div class="panel" id="mapwrap"><canvas id="map"></canvas></div>
+  <div class="side">
+    <div class="panel"><h2>Live video</h2><div class="video" id="video"></div></div>
+    <div class="panel"><h2>Fleet</h2><table id="fleet"></table></div>
+    <div class="panel"><h2>Survivors (geotags)</h2><table id="surv"></table></div>
+    <div class="panel log"><h2>Events</h2><div id="events"></div></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const COL = {SWEEP:'#4ea8ff', DELIVER:'#f0883e', DROP:'#f0883e', RTH:'#d29922', LANDED:'#6b7681', DEAD:'#f85149'};
+const STAT = {DELIVERED:'#3fb950', UNVERIFIED:'#d29922', FAILED:'#f85149', REJECTED:'#6b7681', DUPLICATE:'#6b7681'};
+let S = null;
+
+async function cmd(c) {
+  const verb = c === 'abort' ? 'ABORT: every drone lands NOW' : 'RECALL: every drone returns to the pad';
+  if (!confirm(verb + '?')) return;
+  try { await fetch('/cmd/' + c, {method:'POST'}); } catch (e) {}
+}
+$('abort').onclick = () => cmd('abort');
+$('recall').onclick = () => cmd('recall');
+
+function draw() {
+  const cv = $('map'), r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const g = cv.getContext('2d'); g.scale(dpr, dpr);
+  g.fillStyle = '#0b0e13'; g.fillRect(0, 0, r.width, r.height);
+  if (!S) return;
+  const pad = 20, s = Math.min((r.width - 2*pad) / S.W, (r.height - 2*pad) / S.H);
+  const X = x => pad + x * s, Y = y => pad + y * s;
+  // coverage cells
+  const n = Math.round(S.grid), cw = S.W / n, ch = S.H / n;
+  g.fillStyle = 'rgba(78,168,255,0.10)';
+  for (const k of S.swept) { const gx = k % n, gy = Math.floor(k / n); g.fillRect(X(gx*cw), Y(gy*ch), cw*s+0.5, ch*s+0.5); }
+  // boundary
+  g.strokeStyle = '#9da7b3'; g.lineWidth = 1.5; g.setLineDash([6, 4]); g.beginPath();
+  S.boundary.forEach(([x, y], i) => i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))); g.closePath(); g.stroke(); g.setLineDash([]);
+  // pad
+  const p = S.pad; g.strokeStyle = '#3fb950'; g.strokeRect(X(S.home[0]-p/2), Y(S.home[1]-p/2), p*s, p*s);
+  // routes
+  for (const d of S.drones) {
+    if (!d.route.length || d.state !== 'SWEEP') continue;
+    g.strokeStyle = 'rgba(78,168,255,0.35)'; g.beginPath(); g.moveTo(X(d.x), Y(d.y));
+    for (const [x, y] of d.route) g.lineTo(X(x), Y(y)); g.stroke();
+  }
+  // survivors
+  for (const t of S.tracks) {
+    const c = STAT[t.status] || '#f0883e';
+    g.strokeStyle = c; g.globalAlpha = .5; g.beginPath(); g.arc(X(t.x), Y(t.y), Math.max(3, 2.45*t.sigma*s), 0, 7); g.stroke();
+    g.globalAlpha = 1; g.fillStyle = c; g.beginPath(); g.arc(X(t.x), Y(t.y), 4, 0, 7); g.fill();
+    g.fillStyle = '#e6edf3'; g.font = '11px system-ui'; g.fillText(t.id, X(t.x)+6, Y(t.y)-6);
+  }
+  // drones
+  for (const d of S.drones) {
+    g.fillStyle = COL[d.state] || '#fff'; g.beginPath(); g.arc(X(d.x), Y(d.y), 6, 0, 7); g.fill();
+    if (!d.perception) { g.strokeStyle = '#f85149'; g.lineWidth = 2; g.stroke(); g.lineWidth = 1; }
+    g.fillStyle = '#e6edf3'; g.font = '600 12px system-ui'; g.fillText(d.id, X(d.x)+9, Y(d.y)+4);
+  }
+}
+
+function render() {
+  if (!S) return;
+  $('clock').textContent = `t = ${S.t.toFixed(0)} s`;
+  $('cov').textContent = `coverage ${S.coverage}%`;
+  $('link').textContent = S.comms ? 'GCS link up' : 'GCS link LOST (swarm on mesh)';
+  $('link').className = 'pill ' + (S.comms ? 'ok' : 'bad');
+  $('out').textContent = S.aborted ? 'ABORTED' : S.recalled ? 'RECALLED' : S.outcome;
+  $('fleet').innerHTML = '<tr><th>id</th><th>state</th><th>bat</th><th>kits</th><th>cam</th><th>doing</th></tr>' +
+    S.drones.map(d => `<tr><td>${d.id}</td><td style="color:${COL[d.state]}">${d.state}${d.phase ? '/' + d.phase : ''}</td>` +
+      `<td class="${d.battery < 25 ? 'bad' : d.battery < 40 ? 'warn' : ''}">${d.battery.toFixed(0)}%</td><td>${d.kits}</td>` +
+      `<td class="${d.perception ? 'ok' : 'bad'}">${d.perception ? 'ok' : 'DOWN'}</td>` +
+      `<td title="${d.act}">${d.failsafe || d.act}</td></tr>`).join('');
+  $('surv').innerHTML = '<tr><th>id</th><th>status</th><th>±m</th><th>lat, lon</th><th>seen by</th></tr>' +
+    S.tracks.map(t => `<tr><td>${t.id}</td><td style="color:${STAT[t.status] || '#f0883e'}">${t.status}</td>` +
+      `<td>${(2.45 * t.sigma).toFixed(1)}</td><td>${t.lat !== null ? t.lat.toFixed(6) + ', ' + t.lon.toFixed(6) : t.x + ', ' + t.y}</td>` +
+      `<td>${t.seen_by.join(' ')}</td></tr>`).join('');
+  $('events').innerHTML = S.events.slice().reverse().map(e => `<div>${e[0].toFixed(0)}s [${e[1]}] ${e[2]}</div>`).join('');
+  const v = $('video');
+  if (v.children.length !== S.drones.length) {
+    v.innerHTML = S.drones.map(d => `<figure><img id="v_${d.id}" alt="" onload="this.style.visibility='visible'" onerror="this.style.visibility='hidden'"><figcaption>${d.id}</figcaption></figure>`).join('');
+  }
+  for (const d of S.drones) { const img = $('v_' + d.id); if (img) img.src = `/video/${d.id}.jpg?t=${Date.now()}`; }
+  draw();
+}
+
+async function tick() {
+  try { S = await (await fetch('/state')).json(); render(); } catch (e) {}
+  setTimeout(tick, 400);
+}
+window.onresize = draw;
+tick();
+</script>
+</body>
+</html>

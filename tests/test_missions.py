@@ -58,9 +58,11 @@ class TestFakeFleet(unittest.TestCase):
     def test_hardware_path_delivers_one_kit_per_person(self):
         from flight.fake_fc import FakeFlightController, SyntheticSensor
         from flight.linked_world import LinkedWorld
-        fc = FakeFlightController()
+        # v2 drops descend to the confirm and release heights, so give the fake
+        # fleet a less compressed battery (still far below real endurance)
+        fc = FakeFlightController(batt_mult=0.4)
         sensor = SyntheticSensor(n=6, seed=0)
-        world = LinkedWorld(fc)
+        world = LinkedWorld(fc, batt_mult=0.4)
         swarm = Swarm(world, perceive=sensor)
         for d in world.drones:
             fc.arm_and_takeoff(d.id, config.ALT_NOMINAL)

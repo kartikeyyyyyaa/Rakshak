@@ -49,6 +49,18 @@ def summarise(name, seeds):
         "double_deliveries": round(st.mean(doubles), 2),
         "success_rate": round(100 * sum(
             1 for r in runs if r["outcome"] == "success") / seeds),
+        # v2: the NIDAR Final Mission score (600 max) and what drives it
+        "score_mean": round(st.mean(r["score"] for r in runs), 1),
+        "score_min": min(r["score"] for r in runs),
+        "kit_err_m": round(st.mean(r["kit_error_mean"] for r in runs
+                                   if r["kit_error_mean"] is not None), 2)
+        if any(r["kit_error_mean"] is not None for r in runs) else None,
+        "within_1m": round(st.mean(r["score_detail"]["rings"]["<=1m"] for r in runs), 2),
+        "unverified": round(st.mean(r["deliveries"]["UNVERIFIED"] for r in runs), 2),
+        "rejected": round(st.mean(r["rejected"] for r in runs), 2),
+        "fence_breaches": round(st.mean(r["geofence_breaches"] for r in runs), 2),
+        "min_sep_m": min((r["traffic"]["min_separation_m"] for r in runs
+                          if r["traffic"]["min_separation_m"] is not None), default=None),
     }
 
 
@@ -62,15 +74,20 @@ def main():
     rows = [summarise(n, args.seeds) for n in names]
 
     hdr = (f"{'scenario':<12}{'resc%':>7}{'resc/n':>9}{'time':>8}"
-           f"{'cov%':>7}{'drones':>8}{'dbl':>6}{'succ%':>7}")
+           f"{'cov%':>7}{'drones':>8}{'dbl':>6}{'succ%':>7}"
+           f"{'score':>8}{'min':>6}{'kit_err':>9}{'<=1m':>6}{'rej':>6}{'fence':>7}{'minsep':>8}")
     print("\n" + hdr)
     print("-" * len(hdr))
     for r in rows:
         print(f"{r['scenario']:<12}{r['rescued_rate']:>6}%"
               f"{r['rescued_mean']:>6}/{r['survivors']:<2}{r['time_mean']:>7}s"
               f"{r['coverage_mean']:>6}%{r['drones_mean']:>8}"
-              f"{r['double_deliveries']:>6}{r['success_rate']:>6}%")
-    print()
+              f"{r['double_deliveries']:>6}{r['success_rate']:>6}%"
+              f"{r['score_mean']:>8}{r['score_min']:>6}{str(r['kit_err_m']):>9}"
+              f"{r['within_1m']:>6}{r['rejected']:>6}{r['fence_breaches']:>7}"
+              f"{str(r['min_sep_m']):>8}")
+    print("\nscore = NIDAR Final Mission points (600 max, see brain/scoring.py); "
+          "kit_err = mean kit-to-person distance (m)\n")
 
     os.makedirs("results", exist_ok=True)
     with open("results/eval.json", "w") as f:

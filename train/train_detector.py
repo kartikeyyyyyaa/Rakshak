@@ -55,8 +55,9 @@ def main():
         # --- schedule
         cos_lr=True,
         patience=30,
-        # --- keep FP16, not INT8 (INT8 costs ~10-20% recall on small targets)
-        half=True,
+        # Mixed precision (AMP) is on by default for training. The deployed
+        # model runs INT8 on the Hailo HAT -- see PHASE1.md "Deployment
+        # precision" for export and calibration.
     )
     metrics = model.val(data=args.data)
     print("\nValidation summary:")

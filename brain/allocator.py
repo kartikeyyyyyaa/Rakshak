@@ -44,8 +44,12 @@ def _route_energy(drone, registry, world, extra=None):
     return (legs / config.SPEED) * world.drain_rate() + config.RESERVE
 
 
-def allocate(registry, drones, world, mesh=None):
-    """Run one auction round. With a mesh, every bid and award goes on the air."""
+def allocate(registry, drones, world, mesh=None, payload=None):
+    """Run one auction round. With a mesh, every bid and award goes on the air.
+
+    Hard feasibility gates come first (alive, no failsafe, queue room, a FREE
+    kit in a HEALTHY bay, battery for the whole queue + this task + home);
+    only drones that pass every gate are ranked by cost."""
     pending = registry.pending_delivery()
     for t in sorted(pending, key=lambda tr: min(
             (dist(d.x, d.y, tr.x, tr.y) for d in drones
@@ -60,6 +64,9 @@ def allocate(registry, drones, world, mesh=None):
                 continue
             if d.kits <= len(d.queue):           # need a spare kit for this one
                 continue
+            bay = payload.bays.get(d.id) if payload is not None else None
+            if bay is not None and not bay.healthy:
+                continue                          # jammed / faulty release bay
             if world.drain_rate() and d.battery < _route_energy(
                     d, registry, world, extra=(t.x, t.y)):
                 continue
@@ -75,6 +82,7 @@ def allocate(registry, drones, world, mesh=None):
         best = bids[0][1]
         best.queue.append(t.id)
         t.assigned = best.id
+        t.status = "LEASED"
         _order_queue(best, registry)
         world._log("task", f"{best.id} queued {t.id} (queue {len(best.queue)})")
         if mesh is not None:

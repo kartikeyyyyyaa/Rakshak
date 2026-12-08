@@ -38,7 +38,7 @@ GATE_DELIVERED = 4.0     # tighter gate before folding a track into an already-s
 CONFIRM_HITS = 3         # sightings before a track is "confirmed"
 TRACK_VAR_FLOOR = 1.0    # m^2; GPS/calibration errors are correlated, so a track never
                          # claims better than ~1 m, however many sightings it has
-ALT_NOMINAL = 50.0       # assumed flight altitude, m (sim has no z-axis)
+ALT_NOMINAL = 40.0          # flight altitude, m -- matches rakshak-ml training (2.25 cm/px at 40 m)
 REVISIT_SIGMA = 4.0      # a track above this positional 1-sigma wants another look
 
 # --- Swarm mesh ------------------------------------------------------------
@@ -56,3 +56,58 @@ SEPARATION_MIN = 8.0     # min horizontal separation between drones, m
 LINK_TIMEOUT = 6.0       # s of comms loss before the link-loss failsafe latches
 MISSION_SOFT_LIMIT = 480.0   # s; soft mission-clock failsafe -> recall
 GEOFENCE_MARGIN = 4.0    # m inside the arena edge that counts as a breach
+
+# =========================================================================
+# v2 additions (Dec 2026): competition scoring, delivery accuracy, traffic,
+# mission file, perception link. Values marked (EST) are engineering
+# estimates -- replace them with bench/flight measurements.
+# =========================================================================
+
+# --- NIDAR 2.0 RescueSwarm rules (rulebook v2.2) -------------------------
+MISSION_MAX_S = 30 * 60      # 30-minute maximum flight time
+FAST_BONUS_S = 15 * 60       # "fast completion" bonus: within half the max time
+FLEET_MASS_MAX_KG = 25.0     # combined all-up weight of every deployed drone
+KIT_MASS_KG = 0.200          # survival kit: 200 g
+KIT_DIMS_M = (0.20, 0.10, 0.05)
+PAD_SIZE_M = 3.6576          # 12 ft x 12 ft launch/landing area
+MAX_SURVIVORS = 10
+
+# --- Camera (matches rakshak-ml configs/deploy.yaml) ---------------------
+CAM_W, CAM_H = 2304, 1296    # frame the perception service reports in
+CAM_HFOV_DEG = 66.0          # nominal until the lens is calibrated
+SCOUT_ALT = 40.0             # rakshak-ml model is trained at 40 m (2.25 cm/px)
+CONFIRM_ALT = 15.0           # delivery-drone confirm stage (rakshak-ml "confirm")
+
+# --- Delivery (closed loop) ----------------------------------------------
+RELEASE_ALT = 4.0            # m above ground at release (EST: tune with drop tests)
+DELIVERY_SIGMA_MAX = 2.0     # m; a track fuzzier than this is re-observed first
+CONFIRM_DWELL = 1.5          # s hovering at the confirm stage
+CONFIRM_SIGMA = 0.35         # m; 1-sigma of the visual-servo fix at the confirm stage (EST)
+CONFIRM_PROB = 0.95          # P(confirm stage sees a real person that is there) (EST)
+DECOY_REJECT_PROB = 0.92     # P(confirm stage rejects a decoy / false alarm) (EST)
+VERIFY_DWELL = 1.0           # s watching the kit land
+VERIFY_RADIUS = 3.0          # m; kit seen landing within this of the target -> DELIVERED
+VERIFY_SEEN_PROB = 0.9       # P(camera sees where the kit landed) (EST)
+BAY_JAM_PROB = 0.0           # P(release mechanism jams) per release (sim knob)
+RETRY_ON_FAILED = True       # FAILED (kit still aboard / landed far) -> retry if kits allow
+KIT_DRAG_CD = 1.05           # drag coefficient of the 20x10x5 cm box, flat face down (EST)
+KIT_AREA_M2 = 0.20 * 0.10    # largest face, worst case
+AIR_RHO = 1.20               # kg/m^3 (Indian plains, daytime)
+RELEASE_JITTER = 0.25        # m 1-sigma of release-point error (hover hold) (EST)
+WIND_REF_MS = 6.0            # m/s of wind at sim wind = 1.0
+
+# --- Traffic management --------------------------------------------------
+CPA_HORIZON = 6.0            # s look-ahead for closest point of approach
+SEP_PLAN = 15.0              # m; predicted miss distance below this -> resolve
+ALT_LAYER_STEP = 3.0         # m between per-drone cruise altitude layers (stays inside the model's +-6 m)
+PAD_APPROACH_R = 25.0        # m; only one drone at a time inside this of the pad
+HOLD_RING_R = 45.0           # m; others wait on this ring for a landing slot
+
+# --- Mission file / geofence ---------------------------------------------
+BOUNDARY = None              # None = the WORLD_W x WORLD_H rectangle; else [(x, y), ...]
+GEOFENCE_PLAN_MARGIN = 6.0   # m; routes are planned at least this far inside the fence
+
+# --- Perception link (rakshak-ml runtime -> brain) -----------------------
+PERCEPTION_PORT = 14650      # detections / status JSON from rakshak_ml.runtime.service
+HEIGHT_PORT = 14652          # brain -> perception: {"height_agl_m": ...}
+PERCEPTION_TIMEOUT = 2.0     # s with no message = perception is DOWN (not "nobody there")

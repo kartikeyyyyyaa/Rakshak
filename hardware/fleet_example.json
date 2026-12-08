@@ -1,0 +1,43 @@
+{
+  "_note": "EXAMPLE values for a 10-inch 4S/6S quad class -- every mass and thrust here is an ESTIMATE until weighed / measured on a thrust stand. Copy to fleet.json and fill in real numbers (Member 1 owns this file).",
+  "drones": [
+    {
+      "id": "D1", "role": "scout+deliver", "kits": 5, "avionics_w": 18,
+      "components": [
+        {"name": "frame 450-550 mm carbon (custom)", "mass_g": 520},
+        {"name": "4x motors 2814-2820 class", "mass_g": 440},
+        {"name": "4x ESC / 4-in-1", "mass_g": 60},
+        {"name": "4x 10-11 in props", "mass_g": 60},
+        {"name": "Pixhawk-class FC + GNSS/compass", "mass_g": 110},
+        {"name": "Raspberry Pi 5 + Hailo AI HAT+ + cooler", "mass_g": 120},
+        {"name": "camera module + mount", "mass_g": 60},
+        {"name": "telemetry / mesh radio + antennas", "mass_g": 60},
+        {"name": "payload magazine + servo (5 kits)", "mass_g": 280},
+        {"name": "wiring, PDB, BEC, connectors", "mass_g": 150},
+        {"name": "battery 6S 6000 mAh LiPo", "mass_g": 820}
+      ],
+      "propulsion": {"n_motors": 4, "prop_in": 11, "max_thrust_g_per_motor": 2100,
+                     "figure_of_merit": 0.65, "motor_esc_eff": 0.80, "cruise_power_factor": 1.0},
+      "battery": {"cells": 6, "capacity_mah": 6000, "usable_fraction": 0.80}
+    },
+    {
+      "id": "D2", "role": "scout+deliver", "kits": 5, "avionics_w": 18,
+      "components": [
+        {"name": "frame 450-550 mm carbon (custom)", "mass_g": 520},
+        {"name": "4x motors 2814-2820 class", "mass_g": 440},
+        {"name": "4x ESC / 4-in-1", "mass_g": 60},
+        {"name": "4x 10-11 in props", "mass_g": 60},
+        {"name": "Pixhawk-class FC + GNSS/compass", "mass_g": 110},
+        {"name": "Raspberry Pi 5 + Hailo AI HAT+ + cooler", "mass_g": 120},
+        {"name": "camera module + mount", "mass_g": 60},
+        {"name": "telemetry / mesh radio + antennas", "mass_g": 60},
+        {"name": "payload magazine + servo (5 kits)", "mass_g": 280},
+        {"name": "wiring, PDB, BEC, connectors", "mass_g": 150},
+        {"name": "battery 6S 6000 mAh LiPo", "mass_g": 820}
+      ],
+      "propulsion": {"n_motors": 4, "prop_in": 11, "max_thrust_g_per_motor": 2100,
+                     "figure_of_merit": 0.65, "motor_esc_eff": 0.80, "cruise_power_factor": 1.0},
+      "battery": {"cells": 6, "capacity_mah": 6000, "usable_fraction": 0.80}
+    }
+  ]
+}
