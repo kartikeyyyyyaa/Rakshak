@@ -1,0 +1,185 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          77.4109995,
+          23.2603213
+        ]
+      },
+      "properties": {
+        "survivor_id": "S1",
+        "status": "UNVERIFIED",
+        "r95_m": 2.97,
+        "confidence": 0.85,
+        "sightings": 38,
+        "seen_by": "D1"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          77.4119614,
+          23.260199
+        ]
+      },
+      "properties": {
+        "survivor_id": "S2",
+        "status": "REJECTED",
+        "r95_m": 2.72,
+        "confidence": 0.4,
+        "sightings": 37,
+        "seen_by": "D3;D2"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          77.4117319,
+          23.2612412
+        ]
+      },
+      "properties": {
+        "survivor_id": "S3",
+        "status": "UNVERIFIED",
+        "r95_m": 2.8,
+        "confidence": 0.85,
+        "sightings": 50,
+        "seen_by": "D2"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          77.4112774,
+          23.2615921
+        ]
+      },
+      "properties": {
+        "survivor_id": "S4",
+        "status": "UNVERIFIED",
+        "r95_m": 2.64,
+        "confidence": 0.85,
+        "sightings": 51,
+        "seen_by": "D2;D1"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          77.4124656,
+          23.2614169
+        ]
+      },
+      "properties": {
+        "survivor_id": "S5",
+        "status": "UNVERIFIED",
+        "r95_m": 2.84,
+        "confidence": 0.85,
+        "sightings": 78,
+        "seen_by": "D3;D2"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          77.4105571,
+          23.2617136
+        ]
+      },
+      "properties": {
+        "survivor_id": "S6",
+        "status": "UNVERIFIED",
+        "r95_m": 0.86,
+        "confidence": 0.85,
+        "sightings": 43,
+        "seen_by": "D1"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          77.4125769,
+          23.2614924
+        ]
+      },
+      "properties": {
+        "survivor_id": "S7",
+        "status": "UNVERIFIED",
+        "r95_m": 2.74,
+        "confidence": 0.85,
+        "sightings": 95,
+        "seen_by": "D3;D2"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          77.4107626,
+          23.2617243
+        ]
+      },
+      "properties": {
+        "survivor_id": "S8",
+        "status": "UNVERIFIED",
+        "r95_m": 2.55,
+        "confidence": 0.85,
+        "sightings": 35,
+        "seen_by": "D1"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          77.4123616,
+          23.2596969
+        ]
+      },
+      "properties": {
+        "survivor_id": "S9",
+        "status": "REJECTED",
+        "r95_m": 2.45,
+        "confidence": 0.4,
+        "sightings": 29,
+        "seen_by": "D3"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          77.4126748,
+          23.2598262
+        ]
+      },
+      "properties": {
+        "survivor_id": "S10",
+        "status": "UNVERIFIED",
+        "r95_m": 0.86,
+        "confidence": 0.85,
+        "sightings": 38,
+        "seen_by": "D3"
+      }
+    }
+  ]
+}

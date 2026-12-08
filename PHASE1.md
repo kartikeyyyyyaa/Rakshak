@@ -18,9 +18,16 @@ camera frame ─▶ YoloDetector (tiled) ─▶ PixelDetection ─▶ CameraMode
   frames into overlapping tiles (small targets survive), returns pixel boxes.
   Ultralytics is imported lazily, so the Phase 0 sim still runs with it not
   installed.
-- **`detector/tiling.py`** — overlapping-tile slicing + pure-Python NMS merge.
-- **`brain/camera.py`** — nadir pinhole projection: a pixel box + the drone's
-  pose becomes a world coordinate with an uncertainty estimate.
+- **`detector/tiling.py`** — overlapping-tile slicing + pure-Python NMS merge,
+  with a cross-tile intersection-over-smaller rule so a person cut by a tile
+  edge is not counted twice.
+- **`brain/camera.py`** — pinhole projection with the full camera mount and
+  airframe attitude (roll, pitch, heading): a pixel box + the drone's pose at
+  exposure time becomes a world coordinate with a linearised 2x2 covariance.
+  Rays too close to the horizon are rejected.
+- **`flight/pose_buffer.py`** — timestamped pose history from MAVLink
+  ATTITUDE + position; `pose_at(t)` interpolates the pose at a frame's
+  exposure time and refuses to guess across telemetry gaps.
 - **`detector/adapter.py`** — `RealPerception`, the drop-in replacement for
   `MockDetector`; folds Fixes into the same registry.
 
@@ -58,9 +65,18 @@ Then point step 2 (and the brain) at `runs/detect/sar/weights/best.pt`.
 - [ ] **You:** get a dataset, run `train_detector.py`, drop `best.pt` in
 - [ ] Next: feed real drone/video frames through `RealPerception` live
 
-## Why FP16, not INT8
+## Deployment precision: INT8 on the Hailo
 
-Keep the model in FP16. On small human targets, INT8 quantisation costs
-~10-20% recall while FP16 is within a rounding error of full precision — and
-your compute budget is tiny compared to your battery, so there is nothing to
-save by quantising. Recall is the whole game in SAR.
+The scout's AI HAT+ (Hailo-8 / Hailo-8L) only runs compiled INT8 models, so
+FP16 is not an option on the drone. Plan for INT8 and measure its cost
+instead of assuming it:
+
+1. Export on a Linux x86_64 machine (the Hailo Dataflow Compiler does not
+   run on the Pi):
+   `yolo export model=best.pt format=hailo name=hailo8 imgsz=640 data=calib.yaml`
+   (`name=hailo8l` for the 13 TOPS board).
+2. Calibrate with 1,024+ tiles from OUR flights (same altitude, light and
+   terrain), not COCO -- out-of-domain calibration costs accuracy.
+3. Compare recall on the held-out flight before and after export. Gate:
+   no more than 3 points of recall lost. Quantisation shifts scores down
+   slightly, so re-pick the confidence threshold on the INT8 model.

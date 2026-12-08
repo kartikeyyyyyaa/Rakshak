@@ -86,11 +86,13 @@ class FakeFlightController(FlightController):
             if v.alt == 0.0:
                 v.armed, v.landed = False, True
             return
-        # climb / hold altitude
+        # climb / descend / hold altitude
         if v.alt < v.target_alt:
             v.alt = min(v.target_alt, v.alt + self.climb * dt)
+        elif v.alt > v.target_alt:
+            v.alt = max(v.target_alt, v.alt - self.descend * dt)
         # only translate once safely off the ground
-        if v.target and v.alt > 5.0:
+        if v.target and v.alt > 2.0:
             tx, ty = v.target
             dx, dy = tx - v.x, ty - v.y
             dm = math.hypot(dx, dy)
@@ -127,7 +129,8 @@ class SyntheticSensor:
             if self.rng.random() > 0.9:
                 continue
             out.append(Fix(px + self.rng.gauss(0, sig), py + self.rng.gauss(0, sig),
-                           sig * sig, sig * sig, 0.0, 0.85))
+                           sig * sig, sig * sig, 0.0, 0.85, drone_id=drone.id,
+                           t=round(world.t, 2), evidence=f"{drone.id}/synthetic@t{world.t:.1f}"))
         return out
 
     def serve_near(self, x, y, within=20.0):

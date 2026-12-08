@@ -32,6 +32,7 @@ class PixelDetection:
     h: float
     conf: float
     cls: int = PERSON_CLASS
+    tile: int = -1   # index of the tile it came from; -1 = whole frame
 
 
 class YoloDetector:
@@ -62,8 +63,9 @@ class YoloDetector:
         model = self._load()
         h, w = frame.shape[:2]
         out = []
-        for (x0, y0, x1, y1) in (tiles(w, h, self.tile_size, self.overlap)
-                                 if self.tile else [(0, 0, w, h)]):
+        crops = (tiles(w, h, self.tile_size, self.overlap)
+                 if self.tile else [(0, 0, w, h)])
+        for ti, (x0, y0, x1, y1) in enumerate(crops):
             crop = frame[y0:y1, x0:x1]
             res = model.predict(crop, imgsz=self.imgsz, conf=self.conf,
                                 nms=False, verbose=False,
@@ -76,6 +78,6 @@ class YoloDetector:
                 out.append(PixelDetection(
                     cx=x0 + (bx0 + bx1) / 2, cy=y0 + (by0 + by1) / 2,
                     w=bx1 - bx0, h=by1 - by0, conf=float(b.conf.item()),
-                    cls=cls))
+                    cls=cls, tile=ti if self.tile else -1))
         # merge duplicates from overlapping tiles
         return nms(out, iou_thresh=0.5) if self.tile else out

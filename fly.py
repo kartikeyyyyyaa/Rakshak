@@ -45,6 +45,16 @@ def main():
     ap.add_argument("--home-lon", type=float, help="pad longitude (mavlink)")
     ap.add_argument("--alt", type=float, default=config.ALT_NOMINAL)
     ap.add_argument("--wind", type=float, default=0.15, help="planning estimate 0-1")
+    ap.add_argument("--batt-mult", type=float, default=0.4,
+                    help="--fake only: battery drain multiplier (sim time is compressed)")
+    ap.add_argument("--mission", help="organiser mission file: sets the arena, pad and "
+                                      "uploads the polygon geofence to every flight controller")
+    ap.add_argument("--perception", choices=["none", "udp"], default="none",
+                    help="udp: take detections from rakshak-ml's service on each drone "
+                         "(port 14650 + 10 * index)")
+    ap.add_argument("--report", help="write geotags.csv / geojson / mission_report.json here")
+    ap.add_argument("--gcs", type=int, metavar="PORT",
+                    help="serve the single-operator GCS on this port (ABORT / RECALL only)")
     ap.add_argument("--survivors", type=int, default=6, help="--fake only")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--kill", action="append", help="disable a drone, e.g. D2@20")
@@ -53,23 +63,62 @@ def main():
                     help="pace the loop at wall-clock time (always on for --mavlink)")
     args = ap.parse_args()
 
+    mission = None
+    if args.mission:
+        from mission import mission_file
+        home = (args.home_lat, args.home_lon) if args.home_lat is not None else None
+        mission = mission_file.load(args.mission, home=home)
+        mission_file.apply_to_config(mission, config)
+        print(f"Mission {mission.mission_id}: {mission.area_ha:.2f} ha, "
+              f"{len(mission.boundary_ll)} vertices, pad {mission.home_ll}")
+        for w_ in mission.warnings:
+            print(f"  WARNING: {w_}")
+
     sensor = None
+    frame = None
     if args.fake:
         from flight.fake_fc import FakeFlightController, SyntheticSensor
-        fc = FakeFlightController(wind=args.wind)
+        fc = FakeFlightController(wind=args.wind, batt_mult=args.batt_mult)
         sensor = SyntheticSensor(n=args.survivors, seed=args.seed)
         realtime = args.realtime
+        frame = mission.frame if mission is not None else None
     else:
-        if args.home_lat is None or args.home_lon is None:
-            ap.error("--mavlink needs --home-lat and --home-lon (surveyed pad position)")
         from flight.geo import ArenaFrame
         from flight.mavlink_fc import MavlinkFlightController
-        frame = ArenaFrame.from_home(args.home_lat, args.home_lon)
+        if mission is not None:
+            frame = mission.frame
+        elif args.home_lat is None or args.home_lon is None:
+            ap.error("--mavlink needs --mission, or --home-lat and --home-lon (surveyed pad)")
+        else:
+            frame = ArenaFrame.from_home(args.home_lat, args.home_lon)
         fc = MavlinkFlightController(args.mavlink.split(","), frame)
         realtime = True
+        if mission is not None:
+            for did in fc.drone_ids():
+                ok = fc.upload_fence(did, mission.boundary_ll)
+                print(f"{did}: geofence upload {'OK' if ok else 'FAILED -- do not arm'}")
+                if not ok:
+                    raise SystemExit("geofence upload failed: fix the link and retry")
 
-    world = LinkedWorld(fc, alt=args.alt, wind=args.wind, seed=args.seed)
+    world = LinkedWorld(fc, alt=args.alt, wind=args.wind, seed=args.seed,
+                        batt_mult=args.batt_mult if args.fake else 1.0)
+    links = {}
+    if args.perception == "udp":
+        from flight.perception_link import PerceptionLink, make_perceive
+        for k, did in enumerate(fc.drone_ids()):
+            links[did] = PerceptionLink(did, pose_at=lambda t, d=did: fc.pose_at(d, t),
+                                        port=config.PERCEPTION_PORT + 10 * k,
+                                        height_port=config.HEIGHT_PORT + 10 * k,
+                                        mission_clock=lambda: world.t)
+        sensor = make_perceive(links)
+        world.confirm = lambda d, t: links[d.id].confirm(t) if d.id in links else (True, None)
     swarm = Swarm(world, kill_events=parse_kills(args.kill), perceive=sensor)
+    gcs = None
+    if args.gcs:
+        from gcs.server import GCS
+        gcs = GCS(swarm, port=args.gcs, frame=frame,
+                  video_ports={did: config.PERCEPTION_PORT + 1 + 10 * k
+                               for k, did in enumerate(fc.drone_ids())}).start()
 
     # 1. take off
     print(f"Taking off {len(world.drones)} drones to {args.alt:.0f} m ...")
@@ -79,6 +128,8 @@ def main():
     while True:
         fc.poll()
         world.sync()
+        if gcs is not None:
+            gcs.update()
         if all(getattr(d, "alt", 0) >= 0.9 * args.alt for d in world.drones):
             break
         if realtime:
@@ -96,11 +147,15 @@ def main():
             fc.poll()
             world.sync()
             swarm.step(config.DT)
+            if gcs is not None:
+                for c in gcs.update():
+                    print(f"GCS operator: {c}")
+                    swarm.abort() if c == "ABORT" else swarm.recall()
             for d in world.drones:
                 st0, k0 = prev[d.id]
                 if d.kits < k0:
                     fc.release_payload(d.id)
-                    if sensor:
+                    if args.fake and sensor:
                         sensor.serve_near(d.x, d.y)
                 if d.state != st0 and d.state in ("LANDED", "DEAD"):
                     fc.land(d.id)
@@ -134,13 +189,17 @@ def main():
         if realtime:
             time.sleep(config.DT)
 
+    if args.report:
+        from brain.report import write_report
+        write_report(swarm, args.report, frame=frame, mission=mission)
+        print(f"report written to {args.report}/")
     m = swarm.metrics()
     print("\nMission log")
     for (t, kind, msg) in world.events:
         print(f"  {t:5.1f}s  [{kind:>8}]  {msg}")
     print(f"\nResult: {m['outcome']}  delivered {m['delivered']} kits  "
           f"coverage {m['coverage']}%  drones up {m['drones_alive']}/{m['drones_total']}")
-    if sensor:
+    if args.fake and sensor:
         print(f"Ground truth (fake fleet only): {sum(sensor.served)}/{len(sensor.people)} "
               f"hidden survivors actually reached")
     fc.close()

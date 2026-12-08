@@ -7,7 +7,8 @@ over your private radio link). Commands used:
   goto ............ SET_POSITION_TARGET_GLOBAL_INT (relative altitude, position only)
   rtl / land ...... flight modes RTL / LAND
   payload ......... MAV_CMD_DO_SET_SERVO on the release servo channel
-  telemetry ....... GLOBAL_POSITION_INT, SYS_STATUS, HEARTBEAT
+  telemetry ....... GLOBAL_POSITION_INT, SYS_STATUS, HEARTBEAT, ATTITUDE
+  camera pose ..... ATTITUDE + position into a PoseBuffer; pose_at() per frame
 
 pymavlink is imported lazily, so nothing else in the project needs it.
     pip install pymavlink
@@ -17,21 +18,28 @@ The brain's safety supervisor is a second layer, not a replacement. See
 flight/FLIGHT.md before any real flight.
 """
 
+import math
 import time
 
 from flight.interface import FlightController, Telemetry
+from flight.pose_buffer import PoseBuffer, PoseSample
 
 POSITION_ONLY = 0b110111111000   # ignore velocity, accel, yaw, yaw-rate
 
 
 class MavlinkFlightController(FlightController):
     def __init__(self, urls, frame, ids=None, servo=9, pwm_release=1900,
-                 pwm_hold=1100, heartbeat_timeout=30):
+                 pwm_hold=1100, heartbeat_timeout=30, link_latency=0.0,
+                 pose_offset=0.0):
+        """link_latency: seconds from autopilot to companion, subtracted from
+        receipt time when stamping poses. pose_offset: bench-measured
+        camera-vs-pose clock offset (see flight/pose_buffer.py)."""
         from pymavlink import mavutil          # lazy: only for real/SITL flights
         self.mavutil = mavutil
         self.frame = frame
         self.servo, self.pwm_release, self.pwm_hold = servo, pwm_release, pwm_hold
-        self.links, self.cache, self._rel = {}, {}, {}
+        self.links, self.cache, self._rel, self.poses = {}, {}, {}, {}
+        self.link_latency = link_latency
         ids = ids or [f"D{i + 1}" for i in range(len(urls))]
         for did, url in zip(ids, urls):
             m = mavutil.mavlink_connection(url)
@@ -42,7 +50,9 @@ class MavlinkFlightController(FlightController):
                                            mavutil.mavlink.MAV_DATA_STREAM_ALL, 10, 1)
             self.links[did] = m
             self.cache[did] = dict(lat=None, lon=None, alt=0.0, battery=100.0,
-                                   armed=False, mode="UNKNOWN")
+                                   armed=False, mode="UNKNOWN",
+                                   roll=0.0, pitch=0.0, yaw=0.0, wind=(0.0, 0.0))
+            self.poses[did] = PoseBuffer(offset=pose_offset)
             print(f"{did}: connected on {url} (sysid {m.target_system})")
 
     # --- helpers -----------------------------------------------------
@@ -62,13 +72,34 @@ class MavlinkFlightController(FlightController):
     def drone_ids(self):
         return list(self.links)
 
-    def arm_and_takeoff(self, did, alt):
+    def arm_and_takeoff(self, did, alt, timeout=180.0):
+        """GUIDED, arm (retrying while pre-arm checks -- EKF, GPS, fence --
+        are not yet happy), then take off. Never blocks forever: raises after
+        `timeout` so the operator sees which drone refused and why."""
         m = self.links[did]
-        self._mode(did, "GUIDED")
-        m.arducopter_arm()
-        m.motors_armed_wait()
-        self._cmd(did, self.mavutil.mavlink.MAV_CMD_NAV_TAKEOFF,
-                  0, 0, 0, 0, 0, 0, float(alt))
+        mav = self.mavutil.mavlink
+        t0 = time.monotonic()
+        last_text = ""
+        while True:
+            try:
+                self._mode(did, "GUIDED")
+            except ValueError:
+                pass
+            m.arducopter_arm()
+            t_try = time.monotonic()
+            while time.monotonic() - t_try < 2.0:
+                msg = m.recv_match(type=["HEARTBEAT", "STATUSTEXT"], blocking=True, timeout=0.5)
+                if msg is None:
+                    continue
+                if msg.get_type() == "STATUSTEXT":
+                    last_text = msg.text
+                elif msg.type != mav.MAV_TYPE_GCS and msg.base_mode & mav.MAV_MODE_FLAG_SAFETY_ARMED:
+                    self.cache[did]["armed"] = True
+                    self._cmd(did, mav.MAV_CMD_NAV_TAKEOFF, 0, 0, 0, 0, 0, 0, float(alt))
+                    print(f"{did}: armed after {time.monotonic() - t0:.0f}s, taking off to {alt:.0f} m")
+                    return
+            if time.monotonic() - t0 > timeout:
+                raise RuntimeError(f"{did}: would not arm in {timeout:.0f}s ({last_text})")
 
     def goto(self, did, x, y, alt):
         m = self.links[did]
@@ -95,7 +126,8 @@ class MavlinkFlightController(FlightController):
         for did, m in self.links.items():
             c = self.cache[did]
             while True:
-                msg = m.recv_match(type=["GLOBAL_POSITION_INT", "SYS_STATUS", "HEARTBEAT"],
+                msg = m.recv_match(type=["GLOBAL_POSITION_INT", "SYS_STATUS",
+                                         "HEARTBEAT", "ATTITUDE", "WIND"],
                                    blocking=False)
                 if msg is None:
                     break
@@ -103,6 +135,20 @@ class MavlinkFlightController(FlightController):
                 if t == "GLOBAL_POSITION_INT":
                     c["lat"], c["lon"] = msg.lat / 1e7, msg.lon / 1e7
                     c["alt"] = msg.relative_alt / 1000.0
+                elif t == "ATTITUDE":
+                    c["roll"], c["pitch"], c["yaw"] = msg.roll, msg.pitch, msg.yaw
+                    if c["lat"] is not None:
+                        x, y = self.frame.to_local(c["lat"], c["lon"])
+                        self.poses[did].add(PoseSample(
+                            t=time.monotonic() - self.link_latency, x=x, y=y,
+                            alt=c["alt"], roll=msg.roll, pitch=msg.pitch,
+                            yaw=msg.yaw))
+                elif t == "WIND":
+                    # ArduPilot WIND: direction the wind comes FROM (deg), speed m/s.
+                    # Arena frame: x east, y south; the air moves toward dir + 180.
+                    a = math.radians(msg.direction)
+                    north, east = -msg.speed * math.cos(a), -msg.speed * math.sin(a)
+                    c["wind"] = (east, -north)
                 elif t == "SYS_STATUS" and msg.battery_remaining >= 0:
                     c["battery"] = float(msg.battery_remaining)
                 elif t == "HEARTBEAT" and msg.type != mav.MAV_TYPE_GCS:
@@ -119,7 +165,61 @@ class MavlinkFlightController(FlightController):
         else:
             x, y = self.frame.to_local(c["lat"], c["lon"])
         return Telemetry(x, y, c["alt"], c["battery"], c["armed"], c["mode"],
-                         landed=(not c["armed"] and c["alt"] < 0.5))
+                         landed=(not c["armed"] and c["alt"] < 0.5),
+                         roll=c["roll"], pitch=c["pitch"], yaw=c["yaw"])
+
+    def pose_at(self, did, t_frame, tilt=0.0):
+        """Interpolated pose at exposure time t_frame (companion monotonic
+        seconds), or None if telemetry does not bracket the frame."""
+        return self.poses[did].pose_at(t_frame, tilt=tilt)
+
+    # --- v2: wind, parameters, geofence upload ------------------------
+    def wind_estimate(self):
+        """Mean EKF wind over the fleet (arena frame, m/s) for the drop model."""
+        ws = [c["wind"] for c in self.cache.values()]
+        return (sum(w[0] for w in ws) / len(ws), sum(w[1] for w in ws) / len(ws))
+
+    def set_param(self, did, name, value):
+        m = self.links[did]
+        m.mav.param_set_send(m.target_system, m.target_component, name.encode(),
+                             float(value), self.mavutil.mavlink.MAV_PARAM_TYPE_REAL32)
+
+    def upload_fence(self, did, boundary_ll, action=1, margin=2.0, alt_max=60.0,
+                     timeout=10.0):
+        """Upload the organiser boundary as an ArduPilot inclusion polygon fence
+        (MAVLink 2 mission protocol, mission_type = FENCE), then enable it.
+
+        FENCE_ACTION 1 = RTL (or LAND if RTL is impossible). This is the flight
+        controller's INDEPENDENT geofence: it acts even if the companion
+        computer has crashed. Returns True on MISSION_ACK accepted."""
+        mav = self.mavutil.mavlink
+        m = self.links[did]
+        n = len(boundary_ll)
+        ftype = mav.MAV_MISSION_TYPE_FENCE
+        m.mav.mission_count_send(m.target_system, m.target_component, n, ftype)
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < timeout:
+            msg = m.recv_match(type=["MISSION_REQUEST_INT", "MISSION_REQUEST", "MISSION_ACK"],
+                               blocking=True, timeout=1.0)
+            if msg is None:
+                continue
+            if msg.get_type() == "MISSION_ACK":
+                if getattr(msg, "mission_type", ftype) != ftype:
+                    continue
+                ok = msg.type == mav.MAV_MISSION_ACCEPTED
+                if ok:
+                    for k, v in (("FENCE_TYPE", 5), ("FENCE_ACTION", action),
+                                 ("FENCE_MARGIN", margin), ("FENCE_ALT_MAX", alt_max),
+                                 ("FENCE_ENABLE", 1)):
+                        self.set_param(did, k, v)
+                return ok
+            seq = msg.seq
+            lat, lon = boundary_ll[seq]
+            m.mav.mission_item_int_send(
+                m.target_system, m.target_component, seq, mav.MAV_FRAME_GLOBAL,
+                mav.MAV_CMD_NAV_FENCE_POLYGON_VERTEX_INCLUSION, 0, 1,
+                float(n), 0, 0, 0, int(lat * 1e7), int(lon * 1e7), 0.0, ftype)
+        return False
 
     def close(self):
         for m in self.links.values():

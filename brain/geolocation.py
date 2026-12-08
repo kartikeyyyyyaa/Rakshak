@@ -12,7 +12,7 @@ Fix covariance is [[sxx, sxy], [sxy, syy]] in m^2. Downstream fusion in the
 registry consumes exactly this.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import config
 
@@ -25,6 +25,11 @@ class Fix:
     syy: float          # var y  (m^2)
     sxy: float = 0.0    # covariance xy
     confidence: float = 1.0
+    # provenance (optional): who saw it, when, and the evidence to show a judge
+    drone_id: str = None
+    t: float = None             # exposure time (s, mission clock)
+    evidence: str = None        # e.g. "D1/frame812@rakshak_person@1a2b3c4d"
+    decoy: bool = field(default=False, repr=False)   # sim only: ground truth says not a person
 
     @property
     def trace(self):
@@ -43,4 +48,7 @@ def locate(det, drone, world) -> Fix:
     """
     sigma = 2.0 + world.wind * 7.0
     var = sigma * sigma
-    return Fix(det.x, det.y, var, var, 0.0, getattr(det, "confidence", 1.0))
+    return Fix(det.x, det.y, var, var, 0.0, getattr(det, "confidence", 1.0),
+               drone_id=drone.id, t=round(world.t, 2),
+               evidence=f"{drone.id}/t{world.t:.1f}",
+               decoy=getattr(det, "decoy", False))

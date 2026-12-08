@@ -1,0 +1,96 @@
+Mission M-af7dddc2: 8.25 ha, 5 vertices, pad (23.2595745, 77.4116134)
+D1: connected on tcp:127.0.0.1:5760 (sysid 1)
+D2: connected on tcp:127.0.0.1:5770 (sysid 2)
+D3: connected on tcp:127.0.0.1:5780 (sysid 3)
+D1: geofence upload OK
+D2: geofence upload OK
+D3: geofence upload OK
+GCS: http://127.0.0.1:8770  (ABORT / RECALL only)
+Taking off 3 drones to 40 m ...
+D1: armed after 38s, taking off to 40 m
+D2: armed after 0s, taking off to 40 m
+D3: armed after 3s, taking off to 40 m
+All drones at altitude. Mission running (Ctrl+C = emergency recall).
+  t=  0.1s  delivered=0  cov=3%  D1:SWEE   94%  D2:SWEE   95%  D3:SWEE   95%
+  t=  5.1s  delivered=0  cov=5%  D1:SWEE   93%  D2:SWEE   93%  D3:SWEE   94%
+  t= 10.1s  delivered=0  cov=11%  D1:SWEE   92%  D2:DELI   92%  D3:SWEE   93%
+  t= 15.1s  delivered=0  cov=16%  D1:SWEE   91%  D2:DELI   91%  D3:SWEE   91%
+  t= 20.0s  delivered=0  cov=23%  D1:SWEE   89%  D2:DROP   90%  D3:DELI   90%
+  t= 25.0s  delivered=0  cov=28%  D1:DELI   88%  D2:DROP   89%  D3:DELI   89%
+  t= 30.0s  delivered=0  cov=31%  D1:DELI   87%  D2:DROP   87%  D3:DELI   88%
+  t= 35.0s  delivered=0  cov=31%  D1:DELI   85%  D2:DROP   86%  D3:DROP   86%
+  t= 40.0s  delivered=0  cov=31%  D1:DROP   84%  D2:DROP   85%  D3:DROP   85%
+  t= 45.0s  delivered=0  cov=31%  D1:DROP   83%  D2:DROP   84%  D3:DROP   84%
+  t= 50.0s  delivered=1  cov=32%  D1:DROP   82%  D2:SWEE   82%  D3:DROP   83%
+  t= 55.0s  delivered=1  cov=34%  D1:DROP   81%  D2:SWEE   81%  D3:DROP   82%
+  t= 60.0s  delivered=1  cov=39%  D1:SWEE   79%  D2:SWEE   80%  D3:DROP   81%
+  t= 65.0s  delivered=2  cov=44%  D1:SWEE   78%  D2:SWEE   78%  D3:SWEE   79%
+  t= 70.0s  delivered=2  cov=49%  D1:SWEE   76%  D2:SWEE   77%  D3:SWEE   78%
+  t= 75.0s  delivered=2  cov=52%  D1:SWEE   75%  D2:SWEE   75%  D3:SWEE   76%
+  t= 80.1s  delivered=2  cov=57%  D1:SWEE   74%  D2:SWEE   74%  D3:SWEE   75%
+  t= 85.1s  delivered=2  cov=61%  D1:SWEE   73%  D2:DELI   73%  D3:DELI   74%
+  t= 90.1s  delivered=2  cov=65%  D1:SWEE   71%  D2:DELI   72%  D3:DELI   72%
+  t= 95.1s  delivered=2  cov=69%  D1:SWEE   70%  D2:DELI   70%  D3:DROP   71%
+  t=100.1s  delivered=2  cov=72%  D1:DELI   69%  D2:DROP   69%  D3:DROP   70%
+  t=105.1s  delivered=2  cov=72%  D1:DELI   67%  D2:DROP   68%  D3:DROP   69%
+  t=110.1s  delivered=2  cov=72%  D1:DROP   66%  D2:DROP   67%  D3:DROP   68%
+  t=115.1s  delivered=2  cov=72%  D1:DROP   65%  D2:DROP   66%  D3:DROP   66%
+  t=120.1s  delivered=2  cov=72%  D1:DROP   64%  D2:DROP   65%  D3:DROP   65%
+  t=125.1s  delivered=4  cov=72%  D1:DROP   63%  D2:SWEE   63%  D3:SWEE   64%
+  t=130.1s  delivered=4  cov=72%  D1:DROP   62%  D2:SWEE   62%  D3:SWEE   63%
+  t=135.1s  delivered=5  cov=72%  D1:SWEE   60%  D2:SWEE   60%  D3:SWEE   61%
+  t=140.1s  delivered=5  cov=73%  D1:SWEE   59%  D2:SWEE   59%  D3:SWEE   60%
+  t=145.1s  delivered=5  cov=73%  D1:SWEE   57%  D2:SWEE   58%  D3:SWEE   59%
+  t=150.1s  delivered=5  cov=74%  D1:SWEE   56%  D2:SWEE   56%  D3:SWEE   57%
+  t=155.1s  delivered=5  cov=76%  D1:SWEE   55%  D2:SWEE   55%  D3:SWEE   56%
+  t=160.1s  delivered=5  cov=78%  D1:SWEE   53%  D2:SWEE   54%  D3:DELI   55%
+  t=165.1s  delivered=5  cov=79%  D1:SWEE   52%  D2:SWEE   52%  D3:DELI   53%
+  t=170.1s  delivered=5  cov=82%  D1:SWEE   51%  D2:SWEE   51%  D3:DELI   52%
+  t=175.1s  delivered=5  cov=85%  D1:SWEE   49%  D2:SWEE   50%  D3:DROP   51%
+  t=180.1s  delivered=5  cov=85%  D1:SWEE   48%  D2:SWEE   48%  D3:DROP   50%
+  t=185.1s  delivered=5  cov=86%  D1:SWEE   47%  D2:SWEE   47%  D3:DROP   49%
+  t=190.1s  delivered=5  cov=87%  D1:SWEE   45%  D2:SWEE   46%  D3:DROP   47%
+  t=195.1s  delivered=5  cov=90%  D1:SWEE   44%  D2:SWEE   44%  D3:DROP   46%
+  t=200.1s  delivered=5  cov=91%  D1:SWEE   43%  D2:DELI   43%  D3:DROP   45%
+  t=205.1s  delivered=6  cov=93%  D1:SWEE   41%  D2:DELI   42%  D3:SWEE   44%
+  t=210.1s  delivered=6  cov=97%  D1:SWEE   40%  D2:DELI   41%  D3:SWEE   42%
+  t=215.1s  delivered=6  cov=98%  D1:SWEE   39%  D2:DROP   39%  D3:SWEE   41%
+  t=220.1s  delivered=6  cov=100%  D1:SWEE   38%  D2:DROP   38%  D3:SWEE   39%
+  t=225.1s  delivered=6  cov=100%  D1:SWEE   36%  D2:DROP   37%  D3:SWEE   38%
+  t=230.1s  delivered=6  cov=100%  D1:SWEE   35%  D2:DROP   36%  D3:SWEE   37%
+  t=235.1s  delivered=6  cov=100%  D1:RTH   34%  D2:RTH   35%  D3:SWEE   35%
+  t=240.1s  delivered=6  cov=100%  D1:RTH   33%  D2:RTH   33%  D3:SWEE   34%
+  t=245.1s  delivered=6  cov=100%  D1:RTH   31%  D2:RTH   32%  D3:SWEE   33%
+  t=250.1s  delivered=6  cov=100%  D1:RTH   30%  D2:RTH   30%  D3:SWEE   31%
+  t=255.1s  delivered=6  cov=100%  D1:LAND   29%  D2:RTH   29%  D3:RTH   30%
+  t=260.1s  delivered=6  cov=100%  D1:LAND   28%  D2:LAND   28%  D3:RTH   29%
+  t=265.1s  delivered=6  cov=100%  D1:LAND   27%  D2:LAND   27%  D3:RTH   28%
+  t=270.1s  delivered=6  cov=100%  D1:LAND   25%  D2:LAND   26%  D3:RTH   26%
+  t=275.1s  delivered=6  cov=100%  D1:LAND   24%  D2:LAND   24%  D3:RTH   25%
+  t=280.1s  delivered=6  cov=100%  D1:LAND   23%  D2:LAND   23%  D3:RTH   24%
+report written to results/sitl_run/
+
+Mission log
+    0.0s  [   start]  Mission armed: 0 possible survivors, 3 drones
+   10.0s  [    task]  D2 queued S1 (queue 1)
+   17.6s  [    task]  D3 queued S2 (queue 1)
+   24.0s  [    task]  D1 queued S3 (queue 1)
+   45.4s  [  rescue]  S1 kit unverified by D2 (D2#1, 3 kits left)
+   55.8s  [ confirm]  D1: nobody at S3 on two low looks -- rejected, kit kept
+   60.5s  [  rescue]  S2 kit unverified by D3 (D3#1, 3 kits left)
+   81.2s  [    task]  D3 queued S5 (queue 1)
+   84.4s  [    task]  D2 queued S4 (queue 1)
+   98.4s  [    task]  D1 queued S6 (queue 1)
+  122.0s  [  rescue]  S5 kit unverified by D3 (D3#2, 2 kits left)
+  122.8s  [  rescue]  S4 kit unverified by D2 (D2#2, 2 kits left)
+  132.0s  [  rescue]  S6 kit unverified by D1 (D1#1, 3 kits left)
+  157.2s  [    task]  D3 queued S7 (queue 1)
+  200.0s  [    task]  D2 queued S8 (queue 1)
+  201.8s  [  rescue]  S7 kit unverified by D3 (D3#3, 1 kits left)
+  231.6s  [ confirm]  D2: nobody at S8 on two low looks -- rejected, kit kept
+  251.0s  [    land]  D1 landed
+  258.4s  [    land]  D2 landed
+  284.0s  [    land]  D3 landed
+  284.0s  [    done]  All drones down at 284s, 6 kits delivered
+
+Result: complete  delivered 6 kits  coverage 100%  drones up 3/3

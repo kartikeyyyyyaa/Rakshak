@@ -32,6 +32,7 @@ realistic mesh bandwidth.
 """
 
 import config
+from brain.protocol import Node, PRIORITY
 
 SIZE = {"HB": 36, "SIGHT": 30, "CONFIRM": 20, "SYNC": 14, "COV": 18, "MERGE": 18,
         "BID": 20, "AWARD": 22, "DROP": 24, "FS": 26, "LOST": 16, "LEADER": 12,
@@ -53,11 +54,21 @@ class MeshBus:
         self.fixes_since = {i: 0 for i in ids}
         self.lost = set()
         self.leader = min(ids) if ids else None
+        # v2: every message gets a real envelope (seq, epoch, priority, ack rule)
+        self.nodes = {i: Node(i) for i in ids + ["GCS"]}
 
     # --- sending ------------------------------------------------------
     def send(self, src, dst, kind, text, size=None):
+        node = self.nodes.get(src)
+        seq = 0
+        if node is not None:
+            if kind == "PLAN":
+                node.new_epoch()
+            seq = node.make(kind, {"text": text}, dst=dst, now=self.world.t).seq
+        # [t, src, dst, kind, text, bytes, gcs_ok, seq, priority]
         self.log.append([round(self.world.t, 2), src, dst, kind, text,
-                         size or SIZE.get(kind, 16), 1 if self.world.comms else 0])
+                         size or SIZE.get(kind, 16), 1 if self.world.comms else 0,
+                         seq, PRIORITY.get(kind, 5)])
 
     def alive_known(self):
         """Drones this swarm still believes are up (not declared lost)."""

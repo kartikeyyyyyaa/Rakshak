@@ -20,9 +20,9 @@ class ArenaFrame:
         self._coslat = math.cos(math.radians(origin_lat))
 
     @classmethod
-    def from_home(cls, home_lat, home_lon, home_xy=config.HOME):
+    def from_home(cls, home_lat, home_lon, home_xy=None):
         """Anchor the arena on the launch pad's surveyed GPS position."""
-        hx, hy = home_xy
+        hx, hy = config.HOME if home_xy is None else home_xy
         lat0 = home_lat + math.degrees(hy / R_EARTH)                 # origin is hy m north
         lon0 = home_lon - math.degrees(hx / (R_EARTH * math.cos(math.radians(home_lat))))
         return cls(lat0, lon0)

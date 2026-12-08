@@ -20,7 +20,7 @@ This is what stops two drones that see the same person from counting them
 twice -- the failure the teardown flagged as fatal.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import config
 from brain.geolocation import Fix
@@ -53,6 +53,15 @@ class Track:
     conf: float = 0.0
     delivered: bool = False
     assigned: str = None      # drone id currently tasked
+    # --- v2: provenance, delivery outcome, confirm-stage result -----------
+    t_first: float = None     # first sighting (mission clock, s)
+    t_last: float = None      # latest sighting
+    seen_by: list = field(default_factory=list)    # drone ids that saw it
+    evidence: list = field(default_factory=list)   # up to 6 evidence refs
+    status: str = "CANDIDATE" # CANDIDATE CONFIRMED LEASED RELEASED DELIVERED UNVERIFIED FAILED REJECTED
+    rejected: bool = False    # confirm stage looked from low altitude: nobody there
+    decoy_hits: int = 0       # sim only: fixes that ground truth knows were decoys
+    attempts: int = 0         # kits released toward this track
 
     @property
     def sigma(self):
@@ -60,13 +69,37 @@ class Track:
 
     @property
     def confirmed(self):
-        return self.hits >= config.CONFIRM_HITS
+        return self.hits >= config.CONFIRM_HITS and not self.rejected
+
+    @property
+    def is_decoy(self):
+        """Sim only: most of this track's sightings were of a decoy."""
+        return self.decoy_hits * 2 > self.hits
+
+    @property
+    def delivery_ready(self):
+        """Quality gate: precise enough to fly a kit to (re-observe otherwise)."""
+        return self.confirmed and self.sigma <= config.DELIVERY_SIGMA_MAX
 
     @property
     def needs_revisit(self):
         """Confirmed but still fuzzy -> worth another look before delivery."""
         return (self.confirmed and not self.delivered
                 and self.sigma > config.REVISIT_SIGMA)
+
+
+def _provenance(t, f, count_decoy=False):
+    if getattr(f, "drone_id", None) and f.drone_id not in t.seen_by:
+        t.seen_by.append(f.drone_id)
+    ft = getattr(f, "t", None)
+    if ft is not None:
+        t.t_first = ft if t.t_first is None else min(t.t_first, ft)
+        t.t_last = ft if t.t_last is None else max(t.t_last, ft)
+    ev = getattr(f, "evidence", None)
+    if ev and len(t.evidence) < 6:
+        t.evidence.append(ev)
+    if getattr(f, "decoy", False):
+        t.decoy_hits += 1
 
 
 def _d2(t, f):
@@ -107,6 +140,7 @@ class SurvivorRegistry:
             self._n += 1
             t = Track(f"S{self._n}", f.x, f.y, f.sxx, f.syy, f.sxy,
                       hits=1, conf=f.confidence)
+            _provenance(t, f)
             self.tracks.append(t)
             touched.append(t.id)
         # 3. everything seen in this frame is a different person from each other
@@ -145,6 +179,15 @@ class SurvivorRegistry:
                     self._fuse(keep, Fix(gone.x, gone.y, gone.sxx, gone.syy,
                                          gone.sxy, gone.conf))
                     keep.hits = hits
+                    keep.decoy_hits += gone.decoy_hits
+                    keep.attempts += gone.attempts
+                    for did in gone.seen_by:
+                        if did not in keep.seen_by:
+                            keep.seen_by.append(did)
+                    keep.evidence = (keep.evidence + gone.evidence)[:6]
+                    if gone.t_first is not None:
+                        keep.t_first = min(x for x in (keep.t_first, gone.t_first)
+                                           if x is not None)
                     if keep.assigned is None and gone.assigned and not keep.delivered:
                         keep.assigned = gone.assigned
                     if keep.delivered:
@@ -181,6 +224,7 @@ class SurvivorRegistry:
         t.sxx, t.sxy, t.syy = cxx, cxy, cyy
         t.hits += 1
         t.conf = max(t.conf, f.confidence)
+        _provenance(t, f, count_decoy=True)
 
     # --- queries -----------------------------------------------------
     def confirmed(self):
@@ -189,6 +233,10 @@ class SurvivorRegistry:
     def pending_delivery(self):
         return [t for t in self.tracks
                 if t.confirmed and not t.delivered and t.assigned is None]
+
+    def survivors(self):
+        """Confirmed, not rejected -- what the swarm reports as survivors."""
+        return [t for t in self.tracks if t.confirmed]
 
     def get(self, tid):
         for t in self.tracks:

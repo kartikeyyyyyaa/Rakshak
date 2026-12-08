@@ -23,6 +23,7 @@ class Survivor:
     y: float
     is_dummy: bool = False
     served: bool = False
+    kit_error: float = None   # m, where the kit landed relative to this person
 
 
 @dataclass
@@ -47,6 +48,19 @@ class Drone:
     route: List[Tuple[float, float]] = field(default_factory=list)  # sweep waypoints
     route_i: int = 0
     failsafe: str = None      # active failsafe label, if any (Phase 4)
+    # --- v2 -------------------------------------------------------------
+    phase: Optional[str] = None           # DROP sub-phase: CONFIRM / RELEASE / VERIFY
+    release: Optional[Tuple[float, float]] = None
+    confirm_misses: int = 0
+    confirm_hits: int = 0
+    pending_event: object = None
+    perception_ok: bool = True            # camera + detector healthy (coverage counts)
+    landing_target: Optional[Tuple[float, float]] = None   # pad slot, or hold point while pad busy
+    landing_cleared: bool = True          # traffic manager gave this drone the pad
+    landed_at: Optional[Tuple[float, float]] = None
+    alt_layer: float = 0.0                # cruise altitude offset (traffic layering)
+    vx: float = 0.0                       # last commanded ground velocity (traffic CPA)
+    vy: float = 0.0
 
     @property
     def flying(self) -> bool:
@@ -57,11 +71,23 @@ def dist(ax, ay, bx, by):
     return math.hypot(ax - bx, ay - by)
 
 
+@dataclass
+class Decoy:
+    """Ground truth: something the detector may mistake for a person
+    (tarpaulin, log, mannequin-shaped debris)."""
+    id: str
+    x: float
+    y: float
+
+
 class World:
     def __init__(self, survivors, drones, wind=0.15, batt_mult=1.0,
-                 comms=True, seed=0):
+                 comms=True, seed=0, decoys=None):
         self.survivors: List[Survivor] = survivors
+        self.decoys: List[Decoy] = list(decoys or [])
         self.drones: List[Drone] = drones
+        self.kit_drops = []           # (x, y, err_to_nearest_person, person_id)
+        self.geofence_breaches = []   # (t, drone_id)
         self.wind = wind              # 0..1
         self.batt_mult = batt_mult
         self.comms = comms
@@ -91,6 +117,70 @@ class World:
         """% battery needed to fly straight home right now."""
         return (self.dist_home(d) / config.SPEED) * self.drain_rate()
 
+    # --- wind / delivery physics (v2) --------------------------------
+    def wind_ms(self):
+        """True wind over the ground, m/s (sim truth)."""
+        wx, wy = self.wind_vec()
+        return wx * config.WIND_REF_MS, wy * config.WIND_REF_MS
+
+    def wind_estimate(self):
+        """What the drone believes the wind is (ArduPilot EKF WIND message on
+        real hardware). Sim: truth with a little estimation error."""
+        wx, wy = self.wind_ms()
+        return (wx + self.rng.gauss(0, 0.4), wy + self.rng.gauss(0, 0.4))
+
+    def confirm_look(self, d: Drone, track):
+        """Low-altitude confirm look over a track. Returns (present, (x, y)|None).
+
+        Sim: a real person within the confirm footprint is seen with
+        CONFIRM_PROB and located to CONFIRM_SIGMA; a decoy-only track is
+        rejected with DECOY_REJECT_PROB."""
+        best, bd = None, 9.0
+        for s in self.survivors:
+            dd = dist(d.x, d.y, s.x, s.y)
+            if dd < bd:
+                bd, best = dd, s
+        if best is not None and self.rng.random() < config.CONFIRM_PROB:
+            g = config.CONFIRM_SIGMA
+            return True, (best.x + self.rng.gauss(0, g), best.y + self.rng.gauss(0, g))
+        if best is None and getattr(track, "is_decoy", False):
+            if self.rng.random() > config.DECOY_REJECT_PROB:
+                return True, None              # fooled: trusts the fused fix
+        return False, None
+
+    def kit_impact(self, d: Drone, release_xy):
+        """Where the kit actually lands: release-point hold error + true drift."""
+        from brain.drop_model import fall
+        j = config.RELEASE_JITTER
+        rx = d.x + self.rng.gauss(0, j)
+        ry = d.y + self.rng.gauss(0, j)
+        gust = 1.0 + self.rng.gauss(0, 0.15)
+        wx, wy = self.wind_ms()
+        dx, dy, _ = fall(config.RELEASE_ALT, wind=(wx * gust, wy * gust))
+        return rx + dx, ry + dy
+
+    def kit_landed(self, impact, track=None):
+        """Book a landed kit against ground truth (scoring). Returns the error
+        to the nearest person in metres (None if nobody within 10 m)."""
+        best, bd = None, 10.0
+        for s in self.survivors:
+            dd = dist(impact[0], impact[1], s.x, s.y)
+            if dd < bd:
+                bd, best = dd, s
+        err = round(bd, 2) if best else None
+        self.kit_drops.append((round(impact[0], 2), round(impact[1], 2), err,
+                               best.id if best else None))
+        if best is not None and bd <= 3.0 and not best.served:
+            best.served = True
+            best.kit_error = err
+        return err
+
+    def observe_kit(self, d: Drone, impact):
+        """Camera looks for the kit on the ground (None = not seen)."""
+        if impact is None or self.rng.random() > config.VERIFY_SEEN_PROB:
+            return None
+        return (impact[0] + self.rng.gauss(0, 0.3), impact[1] + self.rng.gauss(0, 0.3))
+
     # --- kinematics --------------------------------------------------
     def move_toward(self, d: Drone, tx, ty, dt) -> bool:
         """Advance the drone toward (tx,ty); apply residual wind drift.
@@ -99,6 +189,7 @@ class World:
         dm = math.hypot(dx, dy) or 1.0
         d.hx, d.hy = dx / dm, dy / dm
         step = min(config.SPEED * dt, dm)
+        d.vx, d.vy = d.hx * step / dt, d.hy * step / dt
         d.x += d.hx * step
         d.y += d.hy * step
         wx, wy = self.wind_vec()

@@ -20,7 +20,9 @@ from brain.coverage import CoverageLedger
 from brain.failsafes import FailsafeMonitor
 from brain.policy import RuleBasedPolicy
 from brain.mesh import MeshBus
-from brain import allocator, executor, safety
+from brain.payload import PayloadManager
+from brain.traffic import TrafficManager
+from brain import allocator, executor, safety, scoring
 
 
 class Swarm:
@@ -36,6 +38,11 @@ class Swarm:
         self.monitor = FailsafeMonitor()
         self.policy = policy or RuleBasedPolicy()
         self.mesh = MeshBus(world)
+        self.payload = PayloadManager([d.id for d in world.drones])
+        for d in world.drones:                       # scenarios may load different counts
+            self.payload.bays[d.id].kits = d.kits
+        self._kits0 = {d.id: d.kits for d in world.drones}
+        self.traffic = TrafficManager(world.drones)
         self.kill_events = list(kill_events or [])
         self._alloc_t = 0.0
         self._link_latched = False
@@ -113,7 +120,7 @@ class Swarm:
         self._alloc_t += dt
         if self._alloc_t >= 0.4:
             self._alloc_t = 0.0
-            allocator.allocate(reg, w.drones, w, mesh=mesh)
+            allocator.allocate(reg, w.drones, w, mesh=mesh, payload=self.payload)
 
         # 3. mission-level failsafes
         self.monitor.step(w)
@@ -128,12 +135,23 @@ class Swarm:
             if mesh.leader:
                 mesh.send(mesh.leader, "ALL", "CMD", "RECALL -- mission clock limit")
 
-        # 4. per-drone safety, then executor
+        # 4. traffic (CPA conflicts, right of way, pad slots), per-drone
+        #    safety, then executor
+        orders = self.traffic.step(w, lost=mesh.lost)
+        self.payload.sync_reservations(w.drones)
         for d in w.drones:
             st0, kits0 = d.state, d.kits
             head = d.queue[0] if d.queue else None
+            x0, y0 = d.x, d.y
             if safety.supervise(d, w):
-                executor.step(d, w, reg, self.coverage, dt, self.policy)
+                order = orders.get(d.id)
+                executor.step(d, w, reg, self.coverage, dt, self.policy,
+                              payload=self.payload, hold=order is not None)
+                if order and order[0] == "SIDESTEP" and d.state in ("SWEEP", "DELIVER", "RTH"):
+                    w.move_toward(d, order[1][0], order[1][1], dt)
+                    d.act = "Side-stepping traffic"
+            # velocity actually flown this tick (shared in heartbeats; feeds CPA)
+            d.vx, d.vy = (d.x - x0) / dt, (d.y - y0) / dt
             if d.state == "RTH" and st0 not in ("RTH", "LANDED", "DEAD"):
                 if d.failsafe:
                     mesh.send(d.id, "ALL", "FS", f"{d.failsafe} ({d.battery:.0f}%)")
@@ -141,7 +159,7 @@ class Swarm:
                     mesh.send(d.id, "ALL", "RTB", f"search done, returning ({d.battery:.0f}%)")
             if d.kits < kits0:
                 mesh.send(d.id, "ALL", "DROP",
-                          f"kit delivered to {head or '?'}, {d.kits} left")
+                          f"kit released for {head or '?'}, {d.kits} left")
 
         # 5. reconcile tasks; re-plan when peers declare a drone lost
         self._reconcile()
@@ -206,16 +224,16 @@ class Swarm:
                 self.world._log("done", f"All drones down at {self.world.t:.0f}s, "
                                         f"{self.delivered()} kits delivered")
             return
-        if not [s for s in self.world.survivors if not s.served]:
-            self.ended, self.outcome = True, "success"
-            self.world._log("done", f"MISSION COMPLETE in {self.world.t:.0f}s")
+        # v2: the swarm cannot know it has found everyone, so a mission ends
+        # the way a real one does -- every drone is down (search finished and
+        # tasks resolved, or failsafe). Ground truth only grades the result.
+        if self.world.t > 1.0 and all(d.state in ("LANDED", "DEAD")
+                                      for d in self.world.drones):
+            ok = not [s for s in self.world.survivors if not s.served]
+            self.ended, self.outcome = True, ("success" if ok else "partial")
+            self.world._log("done", f"All drones down at {self.world.t:.0f}s: "
+                            f"{self.rescued()}/{len(self.world.survivors)} reached with a kit")
             return
-        can_act = any(d.state not in ("DEAD", "LANDED") and d.kits > 0
-                      for d in self.world.drones)
-        if not can_act:
-            self.ended, self.outcome = True, "partial"
-            self.world._log("done", f"Mission ended: "
-                            f"{self.rescued()}/{len(self.world.survivors)} rescued")
         if self.world.t >= config.MAX_TIME:
             self.ended = True
             self.outcome = self.outcome or "timeout"
@@ -239,9 +257,14 @@ class Swarm:
     def alive(self):
         return sum(1 for d in self.world.drones if d.state != "DEAD")
 
+    def score(self, **kw):
+        return scoring.score(self.world, self.registry, **kw)
+
     def metrics(self):
         total = len(self.world.survivors)
-        kits_used = sum(config.KITS_EACH - d.kits for d in self.world.drones)
+        kits_used = self.payload.released
+        sc = self.score() if getattr(self.world, "truth_known", True) else None
+        errs = [e for (_, _, e, _) in self.world.kit_drops if e is not None]
         return {
             "time": round(self.world.t, 1),
             "found": self.found(),
@@ -256,4 +279,12 @@ class Swarm:
             "mesh_msgs": len(self.mesh.log),
             "mesh_bytes": sum(m[5] for m in self.mesh.log),
             "outcome": self.outcome or "running",
+            # v2
+            "score": sc["total"] if sc else None,
+            "score_detail": sc,
+            "deliveries": self.payload.counts(),
+            "kit_error_mean": round(sum(errs) / len(errs), 2) if errs else None,
+            "rejected": sum(1 for t in self.registry.tracks if t.rejected),
+            "traffic": self.traffic.summary(),
+            "geofence_breaches": len(getattr(self.world, "geofence_breaches", [])),
         }

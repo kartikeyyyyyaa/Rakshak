@@ -1,0 +1,526 @@
+{
+  "generated": "2026-12-09 01:48:08",
+  "mission": {
+    "mission_id": "M-af7dddc2",
+    "sha256": "af7dddc2d2446ebc",
+    "vertices": 5,
+    "area_ha": 8.255,
+    "extent_m": [
+      330.0,
+      300.0
+    ],
+    "home": [
+      23.2595745,
+      77.4116134
+    ],
+    "warnings": []
+  },
+  "outcome": "complete",
+  "mission_time_s": 337.6,
+  "coverage_pct": 100,
+  "survivors": [
+    {
+      "survivor_id": "S1",
+      "status": "UNVERIFIED",
+      "lat": 23.2603213,
+      "lon": 77.4109995,
+      "x_m": 102.22,
+      "y_m": 186.87,
+      "sigma_m": 1.1,
+      "r95_m": 2.97,
+      "confidence": 0.85,
+      "sightings": 38,
+      "first_seen_s": 13.7,
+      "last_seen_s": 236.2,
+      "seen_by": "D1",
+      "kits_released": 1,
+      "evidence": "D1/f77@sitl_camera@00000000;D1/f79@sitl_camera@00000000;D1/f80@sitl_camera@00000000"
+    },
+    {
+      "survivor_id": "S2",
+      "status": "REJECTED",
+      "lat": 23.260199,
+      "lon": 77.4119614,
+      "x_m": 200.6,
+      "y_m": 200.49,
+      "sigma_m": 1.05,
+      "r95_m": 2.72,
+      "confidence": 0.4,
+      "sightings": 37,
+      "first_seen_s": 18.5,
+      "last_seen_s": 332.6,
+      "seen_by": "D3;D2",
+      "kits_released": 0,
+      "evidence": "D3/f88@sitl_camera@00000000;D3/f90@sitl_camera@00000000;D3/f91@sitl_camera@00000000"
+    },
+    {
+      "survivor_id": "S3",
+      "status": "UNVERIFIED",
+      "lat": 23.2612412,
+      "lon": 77.4117319,
+      "x_m": 177.13,
+      "y_m": 84.47,
+      "sigma_m": 1.07,
+      "r95_m": 2.8,
+      "confidence": 0.85,
+      "sightings": 50,
+      "first_seen_s": 27.0,
+      "last_seen_s": 185.2,
+      "seen_by": "D2",
+      "kits_released": 1,
+      "evidence": "D2/f113@sitl_camera@00000000;D2/f114@sitl_camera@00000000;D2/f115@sitl_camera@00000000"
+    },
+    {
+      "survivor_id": "S4",
+      "status": "UNVERIFIED",
+      "lat": 23.2615921,
+      "lon": 77.4112774,
+      "x_m": 130.64,
+      "y_m": 45.41,
+      "sigma_m": 1.01,
+      "r95_m": 2.64,
+      "confidence": 0.85,
+      "sightings": 51,
+      "first_seen_s": 29.0,
+      "last_seen_s": 220.9,
+      "seen_by": "D2;D1",
+      "kits_released": 1,
+      "evidence": "D2/f119@sitl_camera@00000000;D2/f120@sitl_camera@00000000;D2/f121@sitl_camera@00000000"
+    },
+    {
+      "survivor_id": "S5",
+      "status": "UNVERIFIED",
+      "lat": 23.2614169,
+      "lon": 77.4124656,
+      "x_m": 252.16,
+      "y_m": 64.91,
+      "sigma_m": 1.08,
+      "r95_m": 2.84,
+      "confidence": 0.85,
+      "sightings": 78,
+      "first_seen_s": 71.3,
+      "last_seen_s": 205.2,
+      "seen_by": "D3;D2",
+      "kits_released": 1,
+      "evidence": "D3/f243@sitl_camera@00000000;D3/f244@sitl_camera@00000000;D3/f245@sitl_camera@00000000"
+    },
+    {
+      "survivor_id": "S6",
+      "status": "UNVERIFIED",
+      "lat": 23.2617136,
+      "lon": 77.4105571,
+      "x_m": 56.97,
+      "y_m": 31.88,
+      "sigma_m": 0.35,
+      "r95_m": 0.86,
+      "confidence": 0.85,
+      "sightings": 43,
+      "first_seen_s": 80.4,
+      "last_seen_s": 183.8,
+      "seen_by": "D1",
+      "kits_released": 1,
+      "evidence": "D1/f254@sitl_camera@00000000;D1/f399@sitl_camera@00000000;D1/f400@sitl_camera@00000000"
+    },
+    {
+      "survivor_id": "S7",
+      "status": "UNVERIFIED",
+      "lat": 23.2614924,
+      "lon": 77.4125769,
+      "x_m": 263.54,
+      "y_m": 56.51,
+      "sigma_m": 1.05,
+      "r95_m": 2.74,
+      "confidence": 0.85,
+      "sightings": 95,
+      "first_seen_s": 82.8,
+      "last_seen_s": 205.2,
+      "seen_by": "D3;D2",
+      "kits_released": 1,
+      "evidence": "D3/f277@sitl_camera@00000000;D3/f278@sitl_camera@00000000;D3/f279@sitl_camera@00000000"
+    },
+    {
+      "survivor_id": "S8",
+      "status": "UNVERIFIED",
+      "lat": 23.2617243,
+      "lon": 77.4107626,
+      "x_m": 77.99,
+      "y_m": 30.69,
+      "sigma_m": 1.0,
+      "r95_m": 2.55,
+      "confidence": 0.85,
+      "sightings": 35,
+      "first_seen_s": 130.1,
+      "last_seen_s": 219.8,
+      "seen_by": "D1",
+      "kits_released": 1,
+      "evidence": "D1/f400@sitl_camera@00000000;D1/f401@sitl_camera@00000000;D1/f402@sitl_camera@00000000"
+    },
+    {
+      "survivor_id": "S9",
+      "status": "REJECTED",
+      "lat": 23.2596969,
+      "lon": 77.4123616,
+      "x_m": 241.52,
+      "y_m": 256.38,
+      "sigma_m": 1.0,
+      "r95_m": 2.45,
+      "confidence": 0.4,
+      "sightings": 29,
+      "first_seen_s": 197.0,
+      "last_seen_s": 286.1,
+      "seen_by": "D3",
+      "kits_released": 0,
+      "evidence": "D3/f576@sitl_camera@00000000;D3/f662@sitl_camera@00000000;D3/f664@sitl_camera@00000000"
+    },
+    {
+      "survivor_id": "S10",
+      "status": "UNVERIFIED",
+      "lat": 23.2598262,
+      "lon": 77.4126748,
+      "x_m": 273.55,
+      "y_m": 241.99,
+      "sigma_m": 0.35,
+      "r95_m": 0.86,
+      "confidence": 0.85,
+      "sightings": 38,
+      "first_seen_s": 213.7,
+      "last_seen_s": 238.5,
+      "seen_by": "D3",
+      "kits_released": 1,
+      "evidence": "D3/f625@sitl_camera@00000000;D3/f626@sitl_camera@00000000;D3/f627@sitl_camera@00000000"
+    }
+  ],
+  "deliveries": [
+    {
+      "nonce": "D1#1",
+      "drone": "D1",
+      "survivor_id": "S1",
+      "t_s": 50.3,
+      "outcome": "UNVERIFIED",
+      "error_est_m": null,
+      "reason": "landing not observed",
+      "target": [
+        102.24,
+        188.12
+      ],
+      "release_at": [
+        102.27,
+        188.13
+      ]
+    },
+    {
+      "nonce": "D2#1",
+      "drone": "D2",
+      "survivor_id": "S4",
+      "t_s": 63.1,
+      "outcome": "UNVERIFIED",
+      "error_est_m": null,
+      "reason": "landing not observed",
+      "target": [
+        130.67,
+        46.51
+      ],
+      "release_at": [
+        130.71,
+        46.53
+      ]
+    },
+    {
+      "nonce": "D2#2",
+      "drone": "D2",
+      "survivor_id": "S3",
+      "t_s": 107.2,
+      "outcome": "UNVERIFIED",
+      "error_est_m": null,
+      "reason": "landing not observed",
+      "target": [
+        177.11,
+        82.99
+      ],
+      "release_at": [
+        177.1,
+        82.99
+      ]
+    },
+    {
+      "nonce": "D3#1",
+      "drone": "D3",
+      "survivor_id": "S5",
+      "t_s": 112.1,
+      "outcome": "UNVERIFIED",
+      "error_est_m": null,
+      "reason": "landing not observed",
+      "target": [
+        252.53,
+        66.6
+      ],
+      "release_at": [
+        252.55,
+        66.64
+      ]
+    },
+    {
+      "nonce": "D3#2",
+      "drone": "D3",
+      "survivor_id": "S7",
+      "t_s": 153.8,
+      "outcome": "UNVERIFIED",
+      "error_est_m": null,
+      "reason": "landing not observed",
+      "target": [
+        264.14,
+        58.04
+      ],
+      "release_at": [
+        264.11,
+        58.03
+      ]
+    },
+    {
+      "nonce": "D1#2",
+      "drone": "D1",
+      "survivor_id": "S8",
+      "t_s": 159.9,
+      "outcome": "UNVERIFIED",
+      "error_est_m": null,
+      "reason": "landing not observed",
+      "target": [
+        77.88,
+        30.96
+      ],
+      "release_at": [
+        77.89,
+        30.94
+      ]
+    },
+    {
+      "nonce": "D1#3",
+      "drone": "D1",
+      "survivor_id": "S6",
+      "t_s": 198.9,
+      "outcome": "UNVERIFIED",
+      "error_est_m": null,
+      "reason": "landing not observed",
+      "target": [
+        56.97,
+        31.88
+      ],
+      "release_at": [
+        56.96,
+        31.88
+      ]
+    },
+    {
+      "nonce": "D3#3",
+      "drone": "D3",
+      "survivor_id": "S10",
+      "t_s": 254.0,
+      "outcome": "UNVERIFIED",
+      "error_est_m": null,
+      "reason": "landing not observed",
+      "target": [
+        273.55,
+        241.99
+      ],
+      "release_at": [
+        273.56,
+        241.99
+      ]
+    }
+  ],
+  "payload_inventory": {
+    "D1": {
+      "kits": 1,
+      "reserved": 0,
+      "healthy": true
+    },
+    "D2": {
+      "kits": 2,
+      "reserved": 0,
+      "healthy": true
+    },
+    "D3": {
+      "kits": 1,
+      "reserved": 0,
+      "healthy": true
+    }
+  },
+  "drones": [
+    {
+      "id": "D1",
+      "state": "LANDED",
+      "battery_pct": 10.0,
+      "kits_left": 1,
+      "landed_at": [
+        163.3,
+        271.25
+      ],
+      "failsafe": null
+    },
+    {
+      "id": "D2",
+      "state": "LANDED",
+      "battery_pct": 11.0,
+      "kits_left": 2,
+      "landed_at": [
+        166.4,
+        270.96
+      ],
+      "failsafe": null
+    },
+    {
+      "id": "D3",
+      "state": "LANDED",
+      "battery_pct": 9.9,
+      "kits_left": 1,
+      "landed_at": [
+        165.19,
+        268.55
+      ],
+      "failsafe": "LOW BATTERY: returning"
+    }
+  ],
+  "traffic": {
+    "conflicts_predicted": 132,
+    "resolutions": 132,
+    "min_separation_m": 3.6
+  },
+  "geofence_breaches": [],
+  "events": [
+    {
+      "t": 0.0,
+      "kind": "start",
+      "msg": "Mission armed: 0 possible survivors, 3 drones"
+    },
+    {
+      "t": 14.8,
+      "kind": "task",
+      "msg": "D1 queued S1 (queue 1)"
+    },
+    {
+      "t": 19.6,
+      "kind": "task",
+      "msg": "D3 queued S2 (queue 1)"
+    },
+    {
+      "t": 28.0,
+      "kind": "task",
+      "msg": "D2 queued S3 (queue 1)"
+    },
+    {
+      "t": 30.0,
+      "kind": "task",
+      "msg": "D2 queued S4 (queue 2)"
+    },
+    {
+      "t": 51.4,
+      "kind": "rescue",
+      "msg": "S1 kit unverified by D1 (D1#1, 3 kits left)"
+    },
+    {
+      "t": 53.4,
+      "kind": "confirm",
+      "msg": "D3: nobody at S2 on two low looks -- rejected, kit kept"
+    },
+    {
+      "t": 64.2,
+      "kind": "rescue",
+      "msg": "S4 kit unverified by D2 (D2#1, 3 kits left)"
+    },
+    {
+      "t": 72.0,
+      "kind": "task",
+      "msg": "D3 queued S5 (queue 1)"
+    },
+    {
+      "t": 83.6,
+      "kind": "task",
+      "msg": "D3 queued S7 (queue 2)"
+    },
+    {
+      "t": 108.3,
+      "kind": "rescue",
+      "msg": "S3 kit unverified by D2 (D2#2, 2 kits left)"
+    },
+    {
+      "t": 113.2,
+      "kind": "rescue",
+      "msg": "S5 kit unverified by D3 (D3#1, 3 kits left)"
+    },
+    {
+      "t": 130.4,
+      "kind": "task",
+      "msg": "D1 queued S6 (queue 1)"
+    },
+    {
+      "t": 130.8,
+      "kind": "task",
+      "msg": "D1 queued S8 (queue 2)"
+    },
+    {
+      "t": 154.9,
+      "kind": "rescue",
+      "msg": "S7 kit unverified by D3 (D3#2, 2 kits left)"
+    },
+    {
+      "t": 161.0,
+      "kind": "rescue",
+      "msg": "S8 kit unverified by D1 (D1#2, 2 kits left)"
+    },
+    {
+      "t": 200.0,
+      "kind": "rescue",
+      "msg": "S6 kit unverified by D1 (D1#3, 1 kits left)"
+    },
+    {
+      "t": 214.4,
+      "kind": "task",
+      "msg": "D3 queued S10 (queue 1)"
+    },
+    {
+      "t": 227.2,
+      "kind": "task",
+      "msg": "D3 queued S9 (queue 2)"
+    },
+    {
+      "t": 255.1,
+      "kind": "rescue",
+      "msg": "S10 kit unverified by D3 (D3#3, 1 kits left)"
+    },
+    {
+      "t": 295.0,
+      "kind": "confirm",
+      "msg": "D3: nobody at S9 on two low looks -- rejected, kit kept"
+    },
+    {
+      "t": 304.0,
+      "kind": "land",
+      "msg": "D1 landed"
+    },
+    {
+      "t": 310.5,
+      "kind": "safety",
+      "msg": "D3 low battery -> auto return-to-home"
+    },
+    {
+      "t": 319.4,
+      "kind": "land",
+      "msg": "D2 landed"
+    },
+    {
+      "t": 337.6,
+      "kind": "land",
+      "msg": "D3 landed"
+    },
+    {
+      "t": 337.6,
+      "kind": "done",
+      "msg": "All drones down at 338s, 8 kits delivered"
+    }
+  ],
+  "mesh": {
+    "messages": 1408,
+    "bytes": 46854
+  },
+  "sim_score": null
+}

@@ -20,9 +20,15 @@ class RealPerception:
         self.camera = camera
 
     def fixes_from_frame(self, frame, pose: DronePose):
-        """Run the detector on one frame and return world Fixes."""
-        return [self.camera.project(d, pose)
-                for d in self.detector.predict(frame)]
+        """Run the detector on one frame and return world Fixes.
+
+        `pose` must be the drone's pose at the frame's exposure time (see
+        flight/pose_buffer.py), including roll and pitch. Detections whose
+        ray never reaches the ground at a usable angle are dropped.
+        """
+        fixes = (self.camera.project(d, pose)
+                 for d in self.detector.predict(frame))
+        return [f for f in fixes if f is not None]
 
     def observe_into(self, frame, pose: DronePose, registry):
         """Detect, project, and fold the Fixes into a shared registry.
