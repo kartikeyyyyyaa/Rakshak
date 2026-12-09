@@ -1,6 +1,6 @@
 # Rescue Swarm Brain
 
-> **Submission guide: [SUBMISSION.md](SUBMISSION.md). Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).** v2/v3 (Dec 2026): see [STATUS.md](STATUS.md) for what changed, the task-allocation
+> **Submission guide: [SUBMISSION.md](SUBMISSION.md). Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Detector (training, Colab, on-drone service): [ml/](ml/README.md).** v2/v3 (Dec 2026): see [STATUS.md](STATUS.md) for what changed, the task-allocation
 > checklist (DESIGNED / IMPLEMENTED / SIM-VALIDATED / VALIDATED) and the open risks.
 > New in v2: rakshak-ml geometry fixes + perception link, organiser mission files and
 > polygon geofence (uploaded to ArduPilot), closed-loop wind-compensated delivery,
