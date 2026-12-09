@@ -144,3 +144,45 @@ class TestCheckpointState(unittest.TestCase):
         self.assertEqual(checkpoint_state(tmp / "running.pt"), "running")
         self.assertEqual(checkpoint_state(tmp / "done.pt"), "finished")
         self.assertIsNone(checkpoint_state(tmp / "missing.pt"))
+
+
+class TestFloodSources(unittest.TestCase):
+    """AFO-style multi-class YOLO zips and FloodNet-style negative-only zips."""
+
+    def _yolo(self, root, classes_txt=True):
+        root = Path(root)
+        for i in range(2):
+            _img(root / "images" / f"f{i}.jpg")
+            lbl = root / "labels" / f"f{i}.txt"
+            lbl.parent.mkdir(parents=True, exist_ok=True)
+            lbl.write_text("0 0.5 0.5 0.05 0.05\n3 0.2 0.2 0.2 0.1\n")     # human + boat
+        if classes_txt:
+            (root / "classes.txt").write_text("human\nwind_sup_board\nkayak\nboat\nbuoy\nsailboat\n")
+        return root
+
+    def test_afo_like_zip_keeps_only_humans(self):
+        from rakshak_ml.data.formats import read_source
+        root = self._yolo(Path(tempfile.mkdtemp()) / "afo")
+        (src,) = detect_sources(root, "afo")
+        self.assertEqual(src["classes"], "match")
+        smp = read_source(src)
+        self.assertEqual(sum(len(s.boxes) for s in smp), 2, "boats must not become people")
+
+    def test_multiclass_yolo_without_names_is_refused(self):
+        root = self._yolo(Path(tempfile.mkdtemp()) / "nonames", classes_txt=False)
+        with self.assertRaises(RuntimeError):
+            detect_sources(root, "nonames")
+
+    def test_images_only_zip_is_negatives(self):
+        from rakshak_ml.data.formats import read_source
+        root = Path(tempfile.mkdtemp()) / "floodnet"
+        for i in range(3):
+            _img(root / "images" / f"n{i}.jpg")
+        (src,) = detect_sources(root, "floodnet")
+        smp = read_source(src)
+        self.assertEqual(len(smp), 3)
+        self.assertTrue(all(not s.boxes for s in smp))
+
+    def test_train_recipe_rotates_fully(self):
+        cfg = yaml.safe_load(Path("configs/train.yaml").read_text())
+        self.assertEqual(cfg["augment"]["degrees"], 180.0)

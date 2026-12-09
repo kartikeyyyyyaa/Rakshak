@@ -52,7 +52,7 @@ To fetch every dataset into your Google Drive first, one after another, run
 
 ```bash
 pip install -e ".[train]"
-python -m unittest discover -s tests -t .                   # 38 tests, no GPU needed
+python -m unittest discover -s tests -t .                   # 42 tests, no GPU needed
 python -m rakshak_ml.data.prepare --config configs/datasets.yaml --out data/built
 python -m rakshak_ml.train --config configs/train.yaml
 python -m rakshak_ml.evaluate --weights runs/sar/weights/selected.pt --frames data/built/test_frames
@@ -84,6 +84,13 @@ COCO model finds **0% of people under 16 px**, so fine-tuning on aerial
 data is essential. A CPU alone runs the 40 m scout stage at 0.88 frames/s
 (the HAT is needed). The 15 m confirm stage runs at 6 frames/s on CPU, so
 the quads may not need a HAT.
+
+### Flood test (9 Dec 2026)
+
+On a realistic flood test video (real FloodNet flood photos, 65 placed people) the 4-epoch CPU
+model finds 30 % of people; public rescue models trained on other data find 40 % each and 52 %
+combined, each strong only where its own data was. Hence `degrees: 180` and the extra water /
+negative sources. Details: [docs/results/flood_test_2026-12-09.md](docs/results/flood_test_2026-12-09.md).
 
 ## Demo: see what the detector sees
 

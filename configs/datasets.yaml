@@ -76,6 +76,31 @@ sources:
     scale: auto
     split: train
     optional: true
+  - name: afo                # Aerial dataset of Floating Objects (Kaggle), people in water, YOLO + classes
+    path: data/raw/afo         # only the "human" class counts as a person
+    format: yolo
+    classes: match
+    reader_args: {names: {0: human, 1: wind_sup_board, 2: kayak, 3: boat, 4: buoy, 5: sailboat}}
+    group: parent
+    scale: auto
+    split: train
+    optional: true
+  - name: mobdrone           # MOBDrone: people overboard filmed from 10-60 m, COCO JSON
+    path: data/raw/mobdrone
+    format: coco
+    classes: [person]
+    group: source
+    scale: auto
+    split: train
+    optional: true
+  - name: floodnet_negatives # FloodNet flood scenes, NO people: images/ only -> hard negatives
+    path: data/raw/floodnet_negatives
+    format: yolo
+    classes: []
+    group: source
+    gsd_cm: 2.0              # DJI Mavic Pro at ~200 ft
+    split: train
+    optional: true
   - name: tinyperson         # seaside tiny people, COCO JSON
     path: data/raw/tinyperson
     format: coco

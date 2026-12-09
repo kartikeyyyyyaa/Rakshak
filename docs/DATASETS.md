@@ -13,6 +13,13 @@ publishing results or models.** Use for the NIDAR competition is research/educat
 | [UAV-SAR-Human](https://universe.roboflow.com/hamzaghitri/uav-sar-human-detection-dataset) | 300 frames at 15/30 m, straight down and 45° | **Outside test only**, never trained on | Roboflow key | CC BY 4.0 |
 | SARD | Actors in SAR poses (lying, sitting) in grass, quarry, forest | Train | Download from IEEE DataPort (free login), zip to Drive → `EXTRA_ZIPS` | See IEEE DataPort page |
 | NOMAD | Occluded people at 5 distances, incl. swimming/drowning routines | Train (optional) | Google Drive folder from github.com/ArtRuss/NOMAD → zip → `EXTRA_ZIPS` | No licence stated. Ask the authors. |
+| AFO (Aerial dataset of Floating Objects) | ~40,000 labels of people and objects floating in water, many tiny | Train (people in water) | Kaggle `jangsienicajzkowy/afo-aerial-dataset-of-floating-objects` → zip (images/, labels/, classes.txt) → `EXTRA_ZIPS`; only `human` is used | CC BY-NC-SA 3.0 IGO |
+| MOBDrone | People overboard filmed from 10–60 m (COCO json) | Train (people in water) | ISTI-CNR download → zip → `EXTRA_ZIPS` | See the dataset page |
+| FloodNet images (no person labels) | Real Hurricane Harvey flood scenes from a drone | **Hard negatives**: debris, water, trees, roofs that are not people | zip of `images/` only → `EXTRA_ZIPS` (detected as negatives automatically) | See the FloodNet repository |
+
+Why several datasets: on the 9 Dec flood test each pretrained model was good only where its
+training data was (VisDrone: roofs/standing; HERIDAL: lying, under trees; SeaDronesSee: in
+water). See [results/flood_test_2026-12-09.md](results/flood_test_2026-12-09.md).
 
 ## Not used, and why
 

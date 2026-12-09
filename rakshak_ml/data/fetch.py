@@ -13,6 +13,10 @@ Datasets (check each licence before use; all below allow research use):
   UAV-SAR-Human      Roboflow (hamzaghitri/...)            CC BY 4.0, 15/30 m, 45/90 deg
   KIOS small-person  Zenodo 7740081                        CC BY 4.0, 2092/523/521 images
   any zip you drop in Google Drive (SARD, our own flights) via fetch_local_zip
+  AFO (Kaggle: jangsienicajzkowy/afo-aerial-dataset-of-floating-objects, CC BY-NC-SA)
+                     people floating in water -> Drive zip; only the "human" class is used
+  MOBDrone (ISTI-CNR, people overboard filmed at 10-60 m, COCO json) -> Drive zip
+  FloodNet images (no person labels) -> Drive zip of images/ only = hard negatives
 """
 
 import json
@@ -180,10 +184,54 @@ def detect_sources(root, name):
         return [dict(name=name, path=str(root), format="voc",
                      classes=["person", "human", "people", "victim"], group="parent",
                      scale="auto")]
+    if (root / "images").exists() and not (root / "labels").exists():
+        # images only: person-free background frames (e.g. FloodNet flood scenes)
+        # -> hard negatives that teach debris / water / trees are not people
+        return [dict(name=name, path=str(root), format="yolo", classes=[],
+                     group="parent", scale="auto", split="train")]
     if (root / "images").exists() and (root / "labels").exists():
+        names = _yolo_names(root)
+        if names:
+            # multi-class sets (AFO: human, board, kayak, boat, buoy, sailboat)
+            # -> only person-like class names become "person"
+            return [dict(name=name, path=str(root), format="yolo", classes="match",
+                         reader_args={"names": names}, group="parent", scale="auto")]
+        ids = _yolo_class_ids(root)
+        if len(ids) > 1:
+            raise RuntimeError(f"{root}: YOLO labels use classes {sorted(ids)} but no classes.txt / "
+                               "data.yaml names -- add one so boats or buoys are not trained as people")
         return [dict(name=name, path=str(root), format="yolo", classes="all",
                      group="parent", scale="auto")]
     raise RuntimeError(f"{root}: could not detect the annotation format")
+
+
+def _yolo_names(root):
+    """{id: name} from classes.txt / obj.names / data.yaml next to a YOLO folder."""
+    root = Path(root)
+    for fn in ("classes.txt", "obj.names"):
+        f = root / fn
+        if f.exists():
+            return {i: n.strip() for i, n in enumerate(f.read_text().splitlines()) if n.strip()}
+    f = root / "data.yaml"
+    if f.exists():
+        import yaml
+        names = (yaml.safe_load(f.read_text()) or {}).get("names")
+        if isinstance(names, list):
+            return dict(enumerate(names))
+        if isinstance(names, dict):
+            return {int(k): v for k, v in names.items()}
+    return None
+
+
+def _yolo_class_ids(root, limit=2000):
+    ids = set()
+    for k, f in enumerate(Path(root, "labels").rglob("*.txt")):
+        if k >= limit:
+            break
+        for line in f.read_text().splitlines():
+            if line.split():
+                ids.add(line.split()[0])
+    return ids
 
 
 def fetch_local_zip(zip_path, root, name):

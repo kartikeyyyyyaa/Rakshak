@@ -21,7 +21,8 @@ augment:
   copy_paste: 0.3          # more scattered small people per tile
   scale: 0.25              # mild: prepare.py already jitters scale +/-15 %
   translate: 0.1
-  degrees: 15.0            # nadir imagery: no "up"
+  degrees: 180.0           # nadir imagery has no "up": a lying person can point any way.
+                           # With 15 deg the 9 Dec flood test found 0 % of lying people.
   fliplr: 0.5
   flipud: 0.5              # valid from straight above
   hsv_h: 0.015
