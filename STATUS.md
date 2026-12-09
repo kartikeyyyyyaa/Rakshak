@@ -222,7 +222,7 @@ plus our own flights, with `degrees: 180`. Brain fix from this: PerceptionLink n
 | No GSM / LTE / 5G / public Wi-Fi / internet / cloud | ✔ software (local links only); radio choice ☐ |
 | One GCS, one operator, live video display | IMPLEMENTED: `fly.py --gcs 8080` serves one web interface for every drone (map, fleet, geotags, ABORT/RECALL only) with each drone's live preview from rakshak-ml (UDP 14651); field test with real cameras ☐ |
 | 12 ft × 12 ft pad | SIM-VALIDATED (landing slots) |
-| Geofence, RTH, low battery, C2 loss, abort, recall | SIM-VALIDATED in the brain; FC-side ☐ |
+| Geofence, RTH, low battery, C2 loss, abort, recall | SIM-VALIDATED in the brain + SITL-VALIDATED on the autopilot (`evidence/fc_failsafe_2026-12-09/`) |
 | 30-min max, fast bonus ≤ 15 min | SIM-VALIDATED: 3 all-rounders finish 10 ha in 7:50 mean / 8:24 worst with SITL-measured climb, descent and landing times (20 layouts, `tools/strategy_study.py`); 2 drones about 9.5 min (feasibility). Re-run with real-drone logs ☐ |
 
 ## Open risks (in order)

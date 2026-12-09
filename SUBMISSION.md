@@ -1,0 +1,54 @@
+# RakshakX drone brain: submission guide (NIDAR RescueSwarm, 11 Dec 2026)
+
+**What this is:** the autonomous brain for a swarm of three drones. They search a flood zone, geotag
+survivors, confirm each one from 15 m, drop a 200 g survival kit within 1 m, and land on the
+12 ft pad. One operator monitors everything on a single ground station.
+
+- Detector training and the on-drone camera service: [rakshak-ml](https://github.com/d-suyash/rakshak-ml).
+- Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- Full status checklist: [STATUS.md](STATUS.md).
+
+## Run it in 3 commands (Python 3.9+, standard library only)
+
+```bash
+python -m unittest discover -s tests        # 136 tests (the calibration test needs opencv)
+python run.py --all                          # every scenario, one summary table
+python fly.py --fake --gcs 8080 --realtime   # live single-operator GCS at http://localhost:8080
+```
+
+Real or SITL drones: `python fly.py --mavlink <url1>,<url2>,<url3> --mission missions/sample_flood_zone.plan --perception udp --gcs 8080`
+(see [flight/FLIGHT.md](flight/FLIGHT.md) and [hardware/ardupilot/README.md](hardware/ardupilot/README.md)).
+
+## Results
+
+| What | Result | Evidence |
+| --- | --- | --- |
+| Simulator, 8 scenarios × 20 seeds | dense (10 survivors): 100 % kitted, 596/600 pts mean, kit error 0.55 m; calm, comms loss, decoys: 100 %; one drone dies mid-mission: 97 %; 0 fence breaches anywhere; min separation ≥ 9.2 m | `python evaluate.py --seeds 20` |
+| Fastest use of 3 drones | 3 all-rounders: 10 ha in 7:50 mean / 8:24 worst, everyone kitted in 20/20 layouts, all inside the 15-min bonus; scout/delivery splits are slower or fail | `evidence/strategy_study_2026-12-09/` |
+| Real ArduPilot (SITL, 3 autopilots) | 14/14 people geotagged and kitted within 3 m (release error ≤ 0.07 m), 4/4 decoys rejected, 0 fence breaches; run 2: 3/3 landed inside the 12 ft pad | `evidence/sitl_2026-12-09/` |
+| Autopilot safety net (SITL) | brain killed → RTL in 5.0 s; low battery → RTL; target outside fence refused, breach → RTL; kit servo 1900→1100 | `evidence/fc_failsafe_2026-12-09/` |
+| Detector through our stack | flood test video, 65 people: public-data model training on Colab now (VisDrone + HERIDAL + SeaDronesSee + KIOS, 180° rotation); previous 4-epoch model 30 % recall | `evidence/flood_video_bench_2026-12-09/` |
+
+## Rulebook requirements (v2.2)
+
+| Requirement | Where | State |
+| --- | --- | --- |
+| ≥ 2 autonomous drones as one fleet | `swarm.py`, `brain/allocator.py`, `brain/protocol.py` | sim + SITL validated (2 and 3 drones) |
+| Organiser boundary, up to 10 ha | `mission/mission_file.py` (QGC .plan, KML, GeoJSON), polygon geofence uploaded to each autopilot | SITL validated |
+| Detect and geotag up to 10 survivors | rakshak-ml detector → `brain/camera.py` → `brain/registry.py` → `geotags.csv` / GeoJSON | sim + SITL validated; final model training |
+| Deliver 200 g kit near each survivor | `brain/drop_model.py` (drag + wind), `brain/executor.py` confirm/release/verify, servo on AUX1 | SITL validated; magazine on hardware |
+| No manual replanning after start | GCS has only ABORT and RECALL | by design |
+| No GSM / LTE / public Wi-Fi / internet / cloud | local MAVLink + UDP links only | by design; radio choice on hardware |
+| One GCS, one operator, live video | `gcs/server.py` via `fly.py --gcs` | built; real cameras on hardware |
+| Failsafes: geofence, RTH, low battery, link loss, abort, recall | brain: `brain/safety.py`, `brain/failsafes.py`; autopilot: `flight/fc_params.py` | sim + SITL validated, both layers |
+| 12 ft × 12 ft pad, safe landing | `brain/traffic.py` landing slots, one drone at a time | sim + SITL validated |
+| 30-min limit, ≤ 15-min fast bonus | strategy study | 7:50 mean on 10 ha |
+| 5-minute setup | one mission file + one command; `tools/fc_setup.py` checks each Pixhawk | timed rehearsal on hardware |
+| Fleet AUW ≤ 25 kg, custom airframe | `feasibility.py`, `hardware/fleet.json` | needs weighed parts |
+
+## Still to be done on the real drones
+
+Flash the autopilots and calibrate them, then load `hardware/ardupilot/D1–D3_old.param`. After that,
+run one test day with `fieldtest/`: camera calibration, flight logs, kit drops, geotags against
+surveyed markers and radio range. Then train on our own labelled 40 m flights. The order is in
+[fieldtest/README.md](fieldtest/README.md).

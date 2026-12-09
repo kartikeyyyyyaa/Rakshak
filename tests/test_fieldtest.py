@@ -1,6 +1,7 @@
 """Field-test tools recover known answers from synthetic data."""
 
 import csv
+import importlib.util
 import math
 import os
 import random
@@ -127,7 +128,8 @@ class TestFlightLog(unittest.TestCase):
 
     SITL_BIN = "/home/claude/sitl/run/i1/logs/00000001.BIN"
 
-    @unittest.skipUnless(os.path.exists(SITL_BIN), "SITL log not on this machine")
+    @unittest.skipUnless(os.path.exists(SITL_BIN) and importlib.util.find_spec("pymavlink"),
+                         "SITL log or pymavlink not on this machine")
     def test_real_sitl_log(self):
         r = flight_log.analyse(self.SITL_BIN)
         self.assertGreater(r["airborne_s"], 60)

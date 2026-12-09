@@ -1,6 +1,6 @@
 # Rescue Swarm Brain
 
-> **v2 (Dec 2026): see [STATUS.md](STATUS.md)** for what changed, the task-allocation
+> **Submission guide: [SUBMISSION.md](SUBMISSION.md). Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).** v2/v3 (Dec 2026): see [STATUS.md](STATUS.md) for what changed, the task-allocation
 > checklist (DESIGNED / IMPLEMENTED / SIM-VALIDATED / VALIDATED) and the open risks.
 > New in v2: rakshak-ml geometry fixes + perception link, organiser mission files and
 > polygon geofence (uploaded to ArduPilot), closed-loop wind-compensated delivery,
@@ -143,41 +143,45 @@ declare it lost after 1.6 s, and the leader re-plans.
 
 A 48 s mission uses about 250 messages and 9 KB in total.
 
-## Results (sim, 10 seeds per scenario, mock detector)
+## Results
 
-| Scenario | Rescued | Full success | Double deliveries |
-| --- | --- | --- | --- |
-| Calm (6 people) | 100% | 100% | 0 |
-| Dense (10) | 100% | 100% | ~0 |
-| Sparse (2) | 100% | 100% | 0 |
-| Comms loss | 100% | 100% | 0 |
-| Drone loss (8, D2 dies at 18 s) | 96% | 90% | 0 |
-| Storm (wind 0.85, 1.6× drain) | 65% | 10% | 0 |
+Simulator, 20 seeds per scenario (`python evaluate.py --seeds 20`). Score is NIDAR Final Mission points
+(`brain/scoring.py`).
 
-The storm scenario is deliberately hard. It is the number that detector
-training and a learned policy should move. Re-run `evaluate.py` after any
-change: if these numbers don't improve, the change wasn't worth shipping.
+| Scenario | Kitted | Score (mean / 600) | Kit error | Fence breaches | Min separation |
+| --- | --- | --- | --- | --- | --- |
+| Calm (6 people) | 100 % | 419 | 0.52 m | 0 | 10.0 m |
+| Dense (10) | 100 % | 596 | 0.55 m | 0 | 9.9 m |
+| Decoys (6 + 4 decoys) | 100 % | 417 | 0.56 m | 0 | 9.2 m |
+| Comms loss | 100 % | 417 | 0.55 m | 0 | 9.9 m |
+| Drone loss (8, D2 dies) | 97 % | 447 | 0.54 m | 0 | 9.9 m |
+| NIDAR max (2 drones, 10 people) | 94 % | 577 | 0.55 m | 0 | 9.2 m |
+| Storm (wind 0.85, 1.6x drain) | 67 % | 323 | 0.58 m | 0 | 9.6 m |
+
+The simulator compresses battery life to about 2.7 min, so storm and NIDAR max run out of battery on
+purpose. Real-time timings are in the strategy study (3 drones, 10 ha: 7:50 mean, 8:24 worst).
+ArduPilot SITL results are in `evidence/` and summarised in [SUBMISSION.md](SUBMISSION.md).
 
 ## Build phases
 
 | Phase | Status |
 | --- | --- |
 | 0. Basic model: the whole brain running in simulation | done |
-| 1. Real perception: YOLO26 + tiling + camera projection | code done, **training pending** (`PHASE1.md`, `train/`) |
-| 2. Geolocation + fusion: 2×2 covariance, multi-target tracker | done |
-| 3. Planning + allocation: lawnmower routes, auction, queues | done |
-| 4. Safety + the six failsafes | done (`run.py --failsafe-test`) |
-| 5. Evaluate across situations: scoreboard + policy seam | done, **training pending** |
-| Mesh messaging + loss detection | done |
-| Flight layer: fake fleet, MAVLink/ArduPilot | done, **SITL/real flights pending** (`flight/FLIGHT.md`) |
+| 1. Real perception: YOLO26 + tiling + camera projection | done; detector training on Colab in rakshak-ml (`docs/history/PHASE1.md`) |
+| 2. Geolocation + fusion: 2x2 covariance, multi-target tracker | done |
+| 3. Planning + allocation: lawnmower routes, auction, queues, leases | done |
+| 4. Safety: brain failsafes + autopilot failsafes | done; autopilot side verified in SITL (`evidence/fc_failsafe_2026-12-09/`) |
+| 5. Evaluate across situations: scoreboard, strategy study, policy seam | done |
+| Swarm protocol: seq/ack/epoch/CRC, partition resync | done |
+| Flight layer: fake fleet, MAVLink/ArduPilot, fence upload, brain heartbeat | done; 2 full 3-drone SITL missions; real drones pending |
 
 ## Known limits
 
-- The sim is 2D at a fixed 50 m altitude. Climb and landing belong to the
-  flight controller.
-- The mock detector reads ground truth plus noise. Real detection quality
-  comes from Phase 1 training.
-- The mesh is modelled as reliable broadcast. Real radios need acknowledgements
-  or retries for `AWARD` and `DROP`.
-- Two people standing within a few metres of each other can start out as one
-  track until a camera sees them side by side in one frame.
+- The brain runs as one process for the whole fleet (`fly.py`). Per-drone processes over
+  `brain/protocol.py` are designed for, but not the default yet.
+- Geolocation assumes flat ground. Lens distortion is measured by `fieldtest/calibrate_camera.py`
+  but not yet applied.
+- Detector accuracy is the main open risk until the Colab-trained model and our own 40 m flights are
+  in (flood test: 30 % recall with the quick 4-epoch model).
+- Kits are released from a hover. Hitting the 1 m ring depends on the 15 m visual confirm fix and
+  on the wind estimate; measure both with `fieldtest/drop_score.py`.
