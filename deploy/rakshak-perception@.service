@@ -10,8 +10,8 @@ After=network.target
 [Service]
 Type=simple
 User=pi
-WorkingDirectory=/home/pi/rakshak-ml
-ExecStart=/bin/bash -c 'R=%i; exec /home/pi/rakshak-ml/.venv/bin/python -m rakshak_ml.runtime.service --config configs/deploy.yaml --role "$${R%%-*}" --drone "$${R#*-}"'
+WorkingDirectory=/home/pi/Rakshak/ml
+ExecStart=/bin/bash -c 'R=%i; exec /home/pi/Rakshak/ml/.venv/bin/python -m rakshak_ml.runtime.service --config configs/deploy.yaml --role "$${R%%-*}" --drone "$${R#*-}"'
 Restart=always
 RestartSec=2
 Nice=-5

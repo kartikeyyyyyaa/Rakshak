@@ -68,7 +68,7 @@ def is_better(new_dir, old_dir):
 
 
 def publish(repo_dir, run_name, weights_dir, eval_dirs, compare_md, token=None,
-            remote="https://github.com/d-suyash/rakshak-ml", push=True, accepted=True):
+            remote="https://github.com/kartikeyyyyyaa/Rakshak", push=True, accepted=True):
     """Copy model + reports into the repo, commit, optionally push.
 
     accepted=False: the run did not beat the baseline -- reports are kept

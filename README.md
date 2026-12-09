@@ -41,12 +41,12 @@ Two stages, matching the mission strategy:
 
 ## Train on Google Colab (free GPU)
 
-[**Open `notebooks/train_colab.ipynb` in Colab**](https://colab.research.google.com/github/d-suyash/rakshak-ml/blob/main/notebooks/train_colab.ipynb).
+[**Open `notebooks/train_colab.ipynb` in Colab**](https://colab.research.google.com/github/kartikeyyyyyaa/Rakshak/blob/main/ml/notebooks/train_colab.ipynb).
 It downloads the public datasets ([docs/DATASETS.md](docs/DATASETS.md)), trains, compares the
 result with the off-the-shelf model on held-out frames, and pushes the model only if it is
 better. It survives Colab disconnects. Setup: [docs/COLAB.md](docs/COLAB.md).
 To fetch every dataset into your Google Drive first, one after another, run
-[`notebooks/download_datasets.ipynb`](https://colab.research.google.com/github/d-suyash/rakshak-ml/blob/main/notebooks/download_datasets.ipynb).
+[`notebooks/download_datasets.ipynb`](https://colab.research.google.com/github/kartikeyyyyyaa/Rakshak/blob/main/ml/notebooks/download_datasets.ipynb).
 
 ## Quick start (any machine)
 

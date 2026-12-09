@@ -1,10 +1,10 @@
 # Training on Google Colab
 
-[**Open the notebook in Colab**](https://colab.research.google.com/github/d-suyash/rakshak-ml/blob/main/notebooks/train_colab.ipynb)
+[**Open the notebook in Colab**](https://colab.research.google.com/github/kartikeyyyyyaa/Rakshak/blob/main/ml/notebooks/train_colab.ipynb)
 
 ## Step 0: download all datasets to Drive (once, optional but recommended)
 
-[**Open the download notebook in Colab**](https://colab.research.google.com/github/d-suyash/rakshak-ml/blob/main/notebooks/download_datasets.ipynb)
+[**Open the download notebook in Colab**](https://colab.research.google.com/github/kartikeyyyyyaa/Rakshak/blob/main/ml/notebooks/download_datasets.ipynb)
 
 *Runtime → Run all*. It downloads HERIDAL, UAV-SAR-Human, KIOS, SeaDronesSee and VisDrone
 **one after another** into *My Drive › rakshak › cache*. It skips anything already there,
@@ -17,7 +17,7 @@ they're in Drive, the training notebook needs no key for them.
 1. **Roboflow key** (free): sign up at roboflow.com → *Settings → API Keys* → copy the private key.
 2. **GitHub token** (optional, so Colab can push results): github.com → *Settings → Developer
    settings → Personal access tokens → Fine-grained tokens → Generate new token*.
-   *Repository access: Only select repositories → rakshak-ml*.
+   *Repository access: Only select repositories → Rakshak*.
    *Permissions → Repository permissions → Contents: Read and write*. Copy the token.
 3. Open the notebook (link above) → click the **key icon** in the left bar (*Secrets*) → add
    `ROBOFLOW_API_KEY` and `GITHUB_TOKEN`, and switch on **Notebook access** for both.

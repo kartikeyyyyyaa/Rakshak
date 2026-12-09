@@ -5,7 +5,7 @@ Each step has a command and a gate. Don't move on until the gate passes.
 ## 0. Setup
 
 ```bash
-git clone https://github.com/d-suyash/rakshak-ml && cd rakshak-ml
+git clone https://github.com/kartikeyyyyyaa/Rakshak && cd Rakshak/ml
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[train]"            # training machine
 python -m unittest discover -s tests -t .
