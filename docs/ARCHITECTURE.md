@@ -4,21 +4,22 @@ Three drones search a flooded area. They find people, confirm each one from low 
 200 g survival kit next to them. One operator watches a single ground station. Two repositories work
 together:
 
-- **rescue_brain** (this repo, Rakshak) decides what every drone does.
-- **rakshak-ml** (github.com/d-suyash/rakshak-ml) trains the person detector and runs it on each
+- **rescue_brain** (the root of this repo, Rakshak) decides what every drone does.
+- **ml/** (in this repo, formerly rakshak-ml) trains the person detector and runs it on each
   drone's Raspberry Pi.
 
 ## Data flow
 
 ```mermaid
 flowchart LR
-  subgraph Drone["Each drone"]
-    CAM[Camera] --> PER["rakshak-ml perception service\n(YOLO26, tiled, Pi 5 + Hailo)"]
-    FC["Pixhawk / ArduCopter\n(own failsafes, fence)"]
+  subgraph Drone["Each drone (Raspberry Pi 5 + Pixhawk)"]
+    CAM[Camera] --> PER["ml/ perception service\n(YOLO26, tiled, Hailo, --role auto)"]
+    PER -- "UDP localhost 14650" --> AG["flight/drone_agent.py\nproject with the Pi's own pose clock"]
+    FC["Pixhawk / ArduCopter\n(own failsafes, fence)"] -- "TELEM2: pose" --> AG
   end
-  PER -- "UDP 14650, detections\n(schema v1)" --> LINK
-  subgraph Brain["rescue_brain"]
-    LINK["flight/perception_link.py"] --> GEO["brain/camera.py + geolocation.py\npixel -> GPS + 2x2 covariance"]
+  AG -- "GPS fixes (fix_wire): UDP Wi-Fi\nor MAVLink TUNNEL via the radio" --> LINK
+  subgraph Brain["rescue_brain (ground laptop)"]
+    LINK["flight/agent_link.py"] --> GEO["fixes: GPS + 2x2 covariance\n(camera model runs on the Pi)"]
     GEO --> REG["brain/registry.py\nsurvivor tracks, dedupe, Kalman"]
     REG --> ALLOC["brain/allocator.py\nauction, queues, leases"]
     COV["brain/coverage.py\nlanes in the mission polygon"] --> EXE
@@ -37,7 +38,7 @@ flowchart LR
 | Layer | Modules | Decides | Can be overridden by |
 | --- | --- | --- | --- |
 | Mission input | `mission/mission_file.py`, `mission/geometry.py` | boundary polygon, home, pad; refuses invalid files | nothing (fails closed) |
-| Perception | rakshak-ml `runtime/`, `flight/perception_link.py`, `flight/pose_buffer.py` | boxes in pixels, pose at exposure time | person-class filter |
+| Perception | `ml/rakshak_ml/runtime/`, `flight/drone_agent.py` (on the Pi), `flight/agent_link.py` (ground), `flight/pose_buffer.py` | boxes in pixels, projected with the pose at exposure time on the Pi | person-class filter |
 | Geolocation | `brain/camera.py`, `brain/geolocation.py` | GPS position + uncertainty per box | registry gating |
 | Shared belief | `brain/registry.py`, `brain/resync.py` | which detections are the same person; confirmed / rejected | confirm looks from 15 m |
 | Planning | `brain/coverage.py`, `brain/allocator.py` | lanes per drone; which drone serves which survivor | leases expire -> back to auction |

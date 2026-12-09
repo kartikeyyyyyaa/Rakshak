@@ -4,7 +4,7 @@
 survivors, confirm each one from 15 m, drop a 200 g survival kit within 1 m, and land on the
 12 ft pad. One operator monitors everything on a single ground station.
 
-- Detector training and the on-drone camera service: [rakshak-ml](https://github.com/d-suyash/rakshak-ml).
+- Detector training and the on-drone camera service: [`ml/`](ml/README.md) (rakshak-ml, merged into this repo with its history).
 - Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - Full status checklist: [STATUS.md](STATUS.md).
 

@@ -81,28 +81,26 @@ layer. It does not replace the flight controller's own protections.
 
 ## 4. Adding the cameras (real perception)
 
-The swarm accepts a `perceive(world, drone) -> [Fix]` hook. On hardware you
-wire each drone's camera frames through `RealPerception`:
+Each drone's Pi runs two services, installed by `deploy/pi/install_pi.sh D1` (see `deploy/pi/`):
 
-```python
-from detector.yolo_detector import YoloDetector
-from detector.adapter import RealPerception
-from brain.camera import CameraModel, DronePose
+| Service | What it does |
+| --- | --- |
+| `rakshak-perception@auto-D1` (ml/) | camera -> YOLO26 (Hailo) -> detections on UDP localhost:14650; `--role auto` labels frames below 27.5 m as confirm |
+| `rakshak-agent@D1` (`flight/drone_agent.py`) | reads the Pixhawk on TELEM2, projects every box with the Pi's own pose buffer (same clock as the camera), sends GPS fixes to the ground |
 
-percep = RealPerception(YoloDetector("runs/detect/sar/weights/best.pt"),
-                        CameraModel(img_w=1920, img_h=1080, hfov_deg=66))
+On the ground: `python fly.py --mavlink ... --mission ... --perception agent-mavlink` (fixes
+tunnelled through the Pixhawk and the telemetry radio, works with SiK/RFD900) or `agent-udp`
+(team Wi-Fi / IP mesh, ports 14670/14680/14690).
 
-def perceive(world, drone):
-    frame = latest_frame[drone.id]            # from that drone's video stream
-    pose = DronePose(drone.x, drone.y, getattr(drone, "alt", 50.0),
-                     yaw=math.atan2(drone.hy, drone.hx))
-    return percep.fixes_from_frame(frame, pose)
+Why on the Pi: rakshak-ml stamps frames with the Pi's clock, and a laptop on the ground keeps its
+poses on a different clock, so it cannot match a frame to its pose. The agent projects on board and
+sends only small fixes (7 per 128-byte MAVLink TUNNEL). SITL test:
+`evidence/drone_agent_sitl_2026-12-09/` (all 26 fixes routed by ArduPilot, 0.08 m from truth).
+`--perception udp` (detector straight to the brain) still works when the brain runs on the same
+computer as the camera.
 
-swarm = Swarm(world, perceive=perceive)
-```
-
-Run the detector on the drone itself (Jetson) and send only the Fixes over
-the mesh. Send video to the GCS on a separate stream.
+Last step before every flight: `python tools/preflight.py --connect ... --mission ...`. It reports
+GO or NO-GO per drone: GPS, battery, settings, autopilot pre-arm, perception fps and model.
 
 ## Known limits (be upfront about these with judges)
 

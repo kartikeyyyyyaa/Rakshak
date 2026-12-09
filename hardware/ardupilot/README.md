@@ -59,7 +59,7 @@ Verified in ArduPilot SITL (`tools/fc_failsafe_test.py`, `evidence/fc_failsafe_2
 | Pixhawk port | Connects to | Setting |
 | --- | --- | --- |
 | TELEM1 | telemetry radio to the ground station / brain laptop | `SERIAL1_PROTOCOL` 2 (MAVLink2) |
-| TELEM2 | Raspberry Pi 5 UART (camera pose, later the on-board brain) | `SERIAL2_PROTOCOL` 2, `SERIAL2_BAUD` 921 |
+| TELEM2 | Raspberry Pi 5 UART: the drone agent reads pose and tunnels GPS fixes to the brain | `SERIAL2_PROTOCOL` 2, `SERIAL2_BAUD` 921 |
 | AUX1 (SERVO9) | kit release servo | `SERVO9_FUNCTION` 0 (free for the brain's command) |
 | GPS1 / I2C | GNSS + compass | defaults |
 | POWER1 | power module | `BATT_*` |

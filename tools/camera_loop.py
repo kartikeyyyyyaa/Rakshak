@@ -9,7 +9,7 @@ the detector -- fusion, auction, confirm, wind-corrected drop, traffic,
 landing -- is the unchanged brain.
 
     python3 tools/camera_loop.py --weights selected.pt \
-        --people ../rakshak-ml/data/built_visdrone_check/test_frames \
+        --people ml/data/built_visdrone_check/test_frames \
         --out results/camera_loop
 
 Writes run.json (per-step states, every detector frame and its boxes) that

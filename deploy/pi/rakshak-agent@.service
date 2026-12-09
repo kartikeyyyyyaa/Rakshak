@@ -1,0 +1,21 @@
+# Drone agent (flight/drone_agent.py) -- one per drone, on that drone's Pi.
+#   sudo cp deploy/pi/rakshak-agent@.service /etc/systemd/system/
+#   sudo systemctl enable --now rakshak-agent@D1
+# Settings: /etc/rakshak/agent.env (copy deploy/pi/agent.env.example)
+[Unit]
+Description=RakshakX drone agent (%i)
+After=network.target rakshak-perception@auto-%i.service
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/Rakshak
+EnvironmentFile=/etc/rakshak/agent.env
+ExecStart=/home/pi/Rakshak/.venv/bin/python -m flight.drone_agent --drone %i \
+    --fc ${RAKSHAK_FC} --baud ${RAKSHAK_FC_BAUD} --to ${RAKSHAK_LINK} \
+    --pose-offset ${RAKSHAK_POSE_OFFSET}
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

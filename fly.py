@@ -49,7 +49,8 @@ def main():
                     help="--fake only: battery drain multiplier (sim time is compressed)")
     ap.add_argument("--mission", help="organiser mission file: sets the arena, pad and "
                                       "uploads the polygon geofence to every flight controller")
-    ap.add_argument("--perception", choices=["none", "udp"], default="none",
+    ap.add_argument("--perception", choices=["none", "udp", "agent-udp", "agent-mavlink"],
+                    default="none",
                     help="udp: take detections from rakshak-ml's service on each drone "
                          "(port 14650 + 10 * index)")
     ap.add_argument("--report", help="write geotags.csv / geojson / mission_report.json here")
@@ -110,6 +111,20 @@ def main():
                                         port=config.PERCEPTION_PORT + 10 * k,
                                         height_port=config.HEIGHT_PORT + 10 * k,
                                         mission_clock=lambda: world.t)
+        sensor = make_perceive(links)
+        world.confirm = lambda d, t: links[d.id].confirm(t) if d.id in links else (True, None)
+    elif args.perception.startswith("agent"):
+        # detector + projection on each drone's Pi (flight/drone_agent.py); only GPS fixes
+        # come down, over UDP (agent-udp) or tunnelled through the Pixhawk (agent-mavlink)
+        from flight.agent_link import AgentLink
+        from flight.perception_link import make_perceive
+        for k, did in enumerate(fc.drone_ids()):
+            if args.perception == "agent-udp":
+                links[did] = AgentLink(did, frame, udp_port=config.AGENT_PORT + 10 * k,
+                                       mission_clock=lambda: world.t)
+            else:
+                links[did] = AgentLink(did, frame, inbox=lambda d=did: fc.tunnel_payloads(d),
+                                       mission_clock=lambda: world.t)
         sensor = make_perceive(links)
         world.confirm = lambda d, t: links[d.id].confirm(t) if d.id in links else (True, None)
     swarm = Swarm(world, kill_events=parse_kills(args.kill), perceive=sensor)

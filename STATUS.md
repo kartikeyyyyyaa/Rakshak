@@ -158,7 +158,7 @@ plus our own flights, with `degrees: 180`. Brain fix from this: PerceptionLink n
 | --- | --- | --- |
 | Airframe, propulsion, battery, power | ☐ not started in repo | Fill in `hardware/fleet.json` from the real build |
 | AUW + fleet mass ledger, ≤ 25 kg check | IMPLEMENTED (calculator) | `feasibility.py`; needs measured masses |
-| Camera / GNSS / IMU / companion integration | DESIGNED | rakshak-ml `deploy/` + `HANDOFF.md` |
+| Camera / GNSS / IMU / companion integration | SITL-VALIDATED | Pi runs the detector (`ml/`, `--role auto`) + `flight/drone_agent.py`: projects boxes with the Pi's own pose clock, sends GPS fixes over UDP or MAVLink TUNNEL via the Pixhawk (SITL: 26/26 routed, 0.08 m); `deploy/pi/install_pi.sh`; `evidence/drone_agent_sitl_2026-12-09/`. On a real Pi ☐ |
 | Pixhawk integration, Pi ↔ Pixhawk link | VALIDATED in SITL | `flight/mavlink_fc.py`; `evidence/sitl_2026-12-09/` |
 | Autonomous execution, takeoff, land, RTH | VALIDATED in SITL | 2 full 3-drone missions, all landed in the pad (run 2) |
 | FC independent safety authority | VALIDATED in SITL | `flight/fc_params.py` + `tools/fc_setup.py` (check / write / export `.param` for ArduPilot 4.5-4.6 and 4.7+); `tools/fc_failsafe_test.py`: brain heartbeat lost → RTL in 5.0 s, low battery → RTL, fence breach → RTL (outside target refused), kit servo 1900→1100; `evidence/fc_failsafe_2026-12-09/`. Real Pixhawks ☐ |
@@ -217,7 +217,7 @@ plus our own flights, with `degrees: 180`. Brain fix from this: PerceptionLink n
 | 200 g, 20 × 10 × 5 cm kit | drop model uses it; physical magazine ☐ |
 | Fleet AUW ≤ 25 kg | calculator ✔, measured ☐ |
 | Custom airframe | ☐ hardware |
-| 5-min setup | `mission_file.load` + `fly.py --mission` ✔; timed rehearsal ☐ |
+| 5-min setup | `mission_file.load` + `fly.py --mission` ✔; `tools/preflight.py` GO/NO-GO per drone (SITL: GO) ✔; timed rehearsal ☐ |
 | No manual replanning after start | ✔ by design (only ABORT / RECALL / Ctrl+C) |
 | No GSM / LTE / 5G / public Wi-Fi / internet / cloud | ✔ software (local links only); radio choice ☐ |
 | One GCS, one operator, live video display | IMPLEMENTED: `fly.py --gcs 8080` serves one web interface for every drone (map, fleet, geotags, ABORT/RECALL only) with each drone's live preview from rakshak-ml (UDP 14651); field test with real cameras ☐ |
@@ -230,5 +230,5 @@ plus our own flights, with `degrees: 180`. Brain fix from this: PerceptionLink n
 1. **No measured hardware numbers.** Mass, thrust, endurance and drop drift are estimates. The field-test kit (`fieldtest/`, see its README for the test-day order) turns one test day into every missing `config.py` number: camera FOV, battery drain, vertical leg times, cruise speed, kit drag and release scatter, geotag bias, radio range.
 2. **Detector not trained yet.** On the flood test video our 4-epoch model finds 30 % of people (0 % lying, 0 % swimming); public rescue models reach 40-52 %. Full Colab training on VisDrone + HERIDAL + SeaDronesSee + KIOS + our own flights is the top ML task.
 3. **Delivery accuracy rests on the confirm-stage visual fix.** GPS alone (σ about 1–2 m) cannot reliably hit the 1 m ring. RTK or visual servoing over the person is needed.
-4. **Brain runs centralised in `fly.py`.** Per-drone execution over `protocol.py` and a serial mesh is the next step.
+4. **Brain runs centralised in `fly.py`** on the ground. Detection and projection now run on each drone's Pi (`flight/drone_agent.py`), so only GPS fixes cross the radio, and the autopilot RTLs on its own if the brain goes quiet. Per-drone planning over `protocol.py` is the next step.
 5. **Single GCS interface with live video** is built (`gcs/server.py`) but has only run with simulated drones; it needs a field test with real camera previews over our own radio link.

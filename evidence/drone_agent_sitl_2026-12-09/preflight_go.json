@@ -1,0 +1,34 @@
+{
+ "go": true,
+ "drones": {
+  "D1": {
+   "go": true,
+   "checks": {
+    "link": {
+     "ok": true,
+     "detail": "STABILIZE, disarmed"
+    },
+    "gps": {
+     "ok": true,
+     "detail": "fix 6, 10 sats, HDOP 1.21"
+    },
+    "battery": {
+     "ok": true,
+     "detail": "12.60 V = 4.20 V/cell (3S)"
+    },
+    "settings": {
+     "ok": true,
+     "detail": "all as required"
+    },
+    "prearm": {
+     "ok": true,
+     "detail": "passing"
+    },
+    "perception": {
+     "ok": true,
+     "detail": "ok, model 1a2b3c4d, 487 frames, 4.0 fps"
+    }
+   }
+  }
+ }
+}

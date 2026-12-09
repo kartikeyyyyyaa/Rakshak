@@ -1,7 +1,7 @@
 """Bench-test a detector on a labelled flight video THROUGH OUR OWN STACK.
 
     python3 tools/video_bench.py --video flood_test_clean.mp4 --labels labels.json \
-        --weights ../rakshak-ml/runs/.../selected.pt --rakshak-ml ../rakshak-ml --out results/video_bench
+        --weights ml/runs/.../selected.pt --rakshak-ml ml --out results/video_bench
 
 What runs is exactly what flies:
   1. rakshak-ml's on-drone perception service (`python -m rakshak_ml.runtime.service`) reads the
@@ -95,7 +95,7 @@ def main():
     ap.add_argument("--video", required=True)
     ap.add_argument("--labels", required=True)
     ap.add_argument("--weights", required=True, help=".pt / .onnx / Hailo dir, as rakshak-ml accepts")
-    ap.add_argument("--rakshak-ml", required=True, help="path to the rakshak-ml checkout")
+    ap.add_argument("--rakshak-ml", default="ml", help="path to the rakshak-ml code (ml/ in this repo)")
     ap.add_argument("--team-thresholds", help="models/deploy/thresholds.json to report the deployed operating point")
     ap.add_argument("--fps", type=float, help="override camera fps (default: deploy.yaml)")
     ap.add_argument("--port", type=int, default=14660, help="bench UDP port (not the flight one)")

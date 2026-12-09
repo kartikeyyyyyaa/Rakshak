@@ -136,3 +136,4 @@ LEASE_TRAVEL_FACTOR = 2.0
 LEASE_DROP_S = 120.0
 LEASE_COOLDOWN_S = 30.0
 HOLD_LOW_MAX_S = 15.0        # a low drone waits at most this long for traffic above to pass
+AGENT_PORT = 14670           # ground port for drone agent fixes over UDP (+10 per drone)

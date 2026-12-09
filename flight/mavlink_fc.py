@@ -43,6 +43,7 @@ class MavlinkFlightController(FlightController):
         self.sysid = BRAIN_SYSID if source_system is None else source_system
         self._hb_last = 0.0
         self.heartbeats = True                 # tests set False to simulate a brain crash
+        self.tunnel = {}                       # did -> [payload bytes] from that drone's agent
         self.frame = frame
         self.servo, self.pwm_release, self.pwm_hold = servo, pwm_release, pwm_hold
         self.links, self.cache, self._rel, self.poses = {}, {}, {}, {}
@@ -149,11 +150,18 @@ class MavlinkFlightController(FlightController):
             c = self.cache[did]
             while True:
                 msg = m.recv_match(type=["GLOBAL_POSITION_INT", "SYS_STATUS",
-                                         "HEARTBEAT", "ATTITUDE", "WIND"],
+                                         "HEARTBEAT", "ATTITUDE", "WIND", "TUNNEL"],
                                    blocking=False)
                 if msg is None:
                     break
                 t = msg.get_type()
+                if t == "TUNNEL":
+                    # drone agent on the Pi -> Pixhawk -> radio -> us (flight/drone_agent.py)
+                    from flight.fix_wire import TUNNEL_PAYLOAD_TYPE
+                    if msg.payload_type == TUNNEL_PAYLOAD_TYPE and msg.target_system == self.sysid:
+                        self.tunnel.setdefault(did, []).append(
+                            bytes(msg.payload[:msg.payload_length]))
+                    continue
                 if t == "GLOBAL_POSITION_INT":
                     c["lat"], c["lon"] = msg.lat / 1e7, msg.lon / 1e7
                     c["alt"] = msg.relative_alt / 1000.0
@@ -179,6 +187,12 @@ class MavlinkFlightController(FlightController):
             if did in self._rel and time.monotonic() - self._rel[did] > 0.6:
                 self._cmd(did, mav.MAV_CMD_DO_SET_SERVO, self.servo, self.pwm_hold)
                 del self._rel[did]
+
+    def tunnel_payloads(self, did):
+        """Drain the drone agent's tunnelled messages for one drone."""
+        out = self.tunnel.get(did, [])
+        self.tunnel[did] = []
+        return out
 
     def telemetry(self, did):
         c = self.cache[did]
