@@ -138,3 +138,17 @@ class TestSchemaAndService(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestAutoRole(unittest.TestCase):
+    """One all-rounder drone searches at 40 m and confirms at 15 m with one service."""
+
+    def test_frame_role_by_height(self):
+        from rakshak_ml.runtime.service import frame_role
+        self.assertEqual(frame_role("scout", 15.0), "scout")        # fixed roles stay fixed
+        self.assertEqual(frame_role("confirm", 40.0), "confirm")
+        self.assertEqual(frame_role("auto", 40.0), "scout")
+        self.assertEqual(frame_role("auto", 37.0), "scout")         # lowest cruise layer
+        self.assertEqual(frame_role("auto", 15.0), "confirm")
+        self.assertEqual(frame_role("auto", 27.4), "confirm")
+        self.assertEqual(frame_role("auto", None), "scout")

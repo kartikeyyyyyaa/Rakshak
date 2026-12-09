@@ -2,6 +2,7 @@
 #   sudo cp deploy/rakshak-perception@.service /etc/systemd/system/
 #   sudo systemctl enable --now rakshak-perception@scout-D1
 # The instance name is <role>-<drone>, e.g. scout-D1, confirm-D2, confirm-D3.
+# Three all-rounders (each drone searches AND confirms its own finds): auto-D1, auto-D2, auto-D3.
 [Unit]
 Description=RakshakX perception (%i)
 After=network.target

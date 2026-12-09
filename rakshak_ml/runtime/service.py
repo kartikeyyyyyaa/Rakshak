@@ -92,6 +92,13 @@ def run(cfg, drone, role, source=None, weights=None, height=None, max_frames=Non
                 pass
 
 
+def frame_role(role, height_agl_m, split=27.5):
+    """Role to stamp on one frame: fixed for scout/confirm, by height for auto."""
+    if role != "auto":
+        return role
+    return "confirm" if height_agl_m is not None and height_agl_m < split else "scout"
+
+
 def _run(cfg, drone, role, source, weights, height, max_frames, backend, res):
     import cv2
     from rakshak_ml.runtime.backends import load_backend
@@ -102,7 +109,11 @@ def _run(cfg, drone, role, source, weights, height, max_frames, backend, res):
     thr_file = Path(dc.get("thresholds", ""))
     thr = json.loads(thr_file.read_text()) if thr_file.is_file() else \
         {"scout_conf": 0.25, "confirm_conf": 0.5}
-    conf = thr["scout_conf"] if role == "scout" else thr["confirm_conf"]
+    # auto: one drone both searches (40 m) and confirms (15 m). Detect at the
+    # recall-first scout threshold; each frame is labelled by the current height
+    # and the flight software applies confirm_conf itself before releasing a kit.
+    conf = thr["scout_conf"] if role in ("scout", "auto") else thr["confirm_conf"]
+    split = cfg["flight"].get("confirm_below_m", 27.5)
 
     sock = res["sock"] = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     dest = (oc["udp_host"], oc["udp_port"])
@@ -159,7 +170,8 @@ def _run(cfg, drone, role, source, weights, height, max_frames, backend, res):
                 dets = det.detect(frame, gsd_cm=gsd)
                 st = dict(det.last_stats)
                 st["total"] = round((time.perf_counter() - t0) * 1e3, 2)
-                send(schema.detections_msg(drone, role, frame_no, t_exp, frame.shape[1],
+                send(schema.detections_msg(drone, frame_role(role, hl.height, split), frame_no,
+                                           t_exp, frame.shape[1],
                                            frame.shape[0], gsd, model, conf, dets, st))
                 if dets or frame_no % max(1, oc.get("save_frames_every", 10)) == 0:
                     cv2.imwrite(str(save_dir / f"{frame_no:06d}.jpg"), frame,
@@ -207,7 +219,8 @@ def main():
     ap = argparse.ArgumentParser(description="On-drone perception service")
     ap.add_argument("--config", default="configs/deploy.yaml")
     ap.add_argument("--drone", required=True)
-    ap.add_argument("--role", choices=["scout", "confirm"], default="scout")
+    ap.add_argument("--role", choices=["scout", "confirm", "auto"], default="scout",
+                    help="auto: search + confirm on one drone, chosen per frame by height")
     ap.add_argument("--source", help="image folder or video file instead of the Pi camera")
     ap.add_argument("--weights", help="override detector.weights")
     ap.add_argument("--height", type=float, help="height above ground, m (override)")

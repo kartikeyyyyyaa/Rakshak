@@ -21,6 +21,7 @@ camera:
   lens_position: 0.0        # dioptres; 0.0 = infinity, fixed (no AF hunting)
 
 flight:
+  confirm_below_m: 27.5     # --role auto: frames below this height are "confirm"
   height_agl_m: 40.0        # [AERO] scout survey height; the service also
                             # accepts live height updates (see HANDOFF.md)
 

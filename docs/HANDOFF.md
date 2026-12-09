@@ -66,6 +66,15 @@ All on the drone's own Pi, UDP on localhost. No external network is used
   *perception is down*, not *nobody is there*. What to do then is the
   flight software's call. Perception never commands the aircraft.
 
+**Roles.** `--role scout` (40 m, recall-first threshold) and `--role confirm`
+(15 m, precision-first) suit dedicated drones. With three all-rounders (the
+fastest option in Rakshak's strategy study) run `--role auto`: frames are
+labelled `confirm` below `flight.confirm_below_m` (27.5 m) and `scout` above,
+using the height sent to port 14652, and the flight software applies
+`confirm_conf` before a kit is released. On the drone the flight-side
+receiver is Rakshak's `flight/drone_agent.py`, which projects boxes on the Pi
+with the Pi's own pose clock and sends only GPS fixes to the ground brain.
+
 ## What AIML needs from aerospace
 
 1. **Camera intrinsics**: calibrate the actual lens (checkerboard, OpenCV).
