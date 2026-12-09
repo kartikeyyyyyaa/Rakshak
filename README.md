@@ -25,11 +25,21 @@ python run.py                 # fly one mission (calm), print the log + result
 python run.py --all           # every scenario, one summary table
 python run.py --failsafe-test # fire each failsafe on cue
 python evaluate.py --seeds 25 # the scoreboard: mean metrics + NIDAR score over many seeds
-python -m unittest discover -v   # 129 tests, all layers + whole missions + field-test tools
+python -m unittest discover -v   # 136 tests, all layers + whole missions + field-test tools
 python feasibility.py --sweep    # can the fleet do 10 ha in 30 min? mass, energy, P(detect)
 python run.py dense --mission missions/sample_flood_zone.plan --report results/demo
 python fly.py --fake --gcs 8080 --realtime   # live single-operator GCS at http://localhost:8080
 python tools/strategy_study.py               # which 3-drone split is fastest (S1 all-rounders)
+```
+
+## Pixhawk setup
+
+Settings for every flight controller (failsafes, fence, height layers, speeds, kit servo) and the
+tool that checks or writes them: [hardware/ardupilot/README.md](hardware/ardupilot/README.md).
+
+```bash
+python tools/fc_setup.py --connect COM5 --ids D1           # check one drone
+python tools/fc_setup.py --connect COM5 --ids D1 --write   # write + verify (props off)
 ```
 
 ## Field test day

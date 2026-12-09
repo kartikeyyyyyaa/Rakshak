@@ -10,7 +10,7 @@ Status words follow the task-allocation document's definition of done:
 Nothing below is VALIDATED on a real drone yet. Do not report a SIM-VALIDATED feature as flight-proven.
 
 ```bash
-python -m unittest discover          # 129 tests (calibration test needs opencv)
+python -m unittest discover          # 136 tests (calibration test needs opencv)
 python evaluate.py --seeds 20        # scoreboard incl. the NIDAR score (600 max)
 python feasibility.py --sweep        # mass / endurance / coverage / time budget
 python run.py dense --mission missions/sample_flood_zone.plan --report results/demo
@@ -161,10 +161,10 @@ plus our own flights, with `degrees: 180`. Brain fix from this: PerceptionLink n
 | Camera / GNSS / IMU / companion integration | DESIGNED | rakshak-ml `deploy/` + `HANDOFF.md` |
 | Pixhawk integration, Pi ↔ Pixhawk link | VALIDATED in SITL | `flight/mavlink_fc.py`; `evidence/sitl_2026-12-09/` |
 | Autonomous execution, takeoff, land, RTH | VALIDATED in SITL | 2 full 3-drone missions, all landed in the pad (run 2) |
-| FC independent safety authority | IMPLEMENTED | `upload_fence()` + FENCE_*; BATT_FS / FS_GCS params still to set |
+| FC independent safety authority | VALIDATED in SITL | `flight/fc_params.py` + `tools/fc_setup.py` (check / write / export `.param` for ArduPilot 4.5-4.6 and 4.7+); `tools/fc_failsafe_test.py`: brain heartbeat lost → RTL in 5.0 s, low battery → RTL, fence breach → RTL (outside target refused), kit servo 1900→1100; `evidence/fc_failsafe_2026-12-09/`. Real Pixhawks ☐ |
 | Calibration (compass, accel, radio) | ☐ | Hardware task |
-| Low-battery / C2-loss / geofence / abort / recall | SIM-VALIDATED (brain) | `run.py --failsafe-test`; FC-side params ☐ |
-| Pi crash / watchdog behaviour | DESIGNED | `FLIGHT.md`: guided-command timeout on the FC |
+| Low-battery / C2-loss / geofence / abort / recall | SIM-VALIDATED (brain) + SITL-VALIDATED (FC) | `run.py --failsafe-test`; FC side: `evidence/fc_failsafe_2026-12-09/` |
+| Pi crash / watchdog behaviour | VALIDATED in SITL | Brain = MAVLink sysid 245 with 1 Hz heartbeat; FC GCS failsafe watches it → RTL after 5 s (SITL: 5.0 s) |
 | 12 ft pad, landing queue | SIM-VALIDATED | `traffic.py` slots; 0 landings outside in all runs |
 
 ### Member 2: AI, computer vision and geolocation (rakshak-ml + `brain/camera.py`)

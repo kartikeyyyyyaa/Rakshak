@@ -59,17 +59,15 @@ and runs its failsafes, but it will not detect anyone. That is expected.
 This is a safety-critical system. The brain's safety supervisor is a second
 layer. It does not replace the flight controller's own protections.
 
-- **Keep ArduPilot's own failsafes ON underneath the brain**: geofence around
-  the arena, battery failsafe (RTL/land on low battery), and EKF failsafe.
-  Look up the exact parameter names (`FENCE_*`, `BATT_FS_*`, and so on) in the
-  ArduPilot docs for your firmware version.
-- **Decide the ground-link failsafe on purpose.** The brain is designed to
-  finish the mission on its own mesh when the GCS link drops. ArduPilot's GCS
-  failsafe may RTL instead. Choose one behaviour, write it down, and make
-  sure it matches the competition rules.
-- **Have something catch a crashed companion computer.** If the Jetson running
-  the brain stops sending commands, the vehicle must not hover forever. Set up
-  a timeout or failsafe for lost guided commands (see the ArduPilot docs).
+- **Load the RakshakX flight-controller settings** (`hardware/ardupilot/`, see its
+  README): `python tools/fc_setup.py --connect COM5 --ids D1 --write`, or load
+  `D1_old.param` in Mission Planner. They keep ArduPilot's own failsafes on
+  underneath the brain: fence, battery (RTL, then land), EKF, crash, RC loss.
+- **Brain crash = RTL.** The brain connects as MAVLink system 245 and sends a
+  1 Hz heartbeat. Each Pixhawk treats 245 as its GCS (`MAV_GCS_SYSID` /
+  `SYSID_MYGCS`) with `FS_GCS_ENABLE` = 1, so if the brain process, its computer
+  or the link to it dies, every drone RTLs after 5 s at its own height layer.
+  Verified in SITL: `evidence/fc_failsafe_2026-12-09/`.
 - **Payload release**: `release_payload()` sends `MAV_CMD_DO_SET_SERVO` on the
   configured channel (default 9, PWM 1900 to release, 1100 to hold). The
   servo output must be free for this command (not assigned another function).

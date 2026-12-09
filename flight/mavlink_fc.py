@@ -30,25 +30,34 @@ POSITION_ONLY = 0b110111111000   # ignore velocity, accel, yaw, yaw-rate
 class MavlinkFlightController(FlightController):
     def __init__(self, urls, frame, ids=None, servo=9, pwm_release=1900,
                  pwm_hold=1100, heartbeat_timeout=30, link_latency=0.0,
-                 pose_offset=0.0):
+                 pose_offset=0.0, source_system=None):
         """link_latency: seconds from autopilot to companion, subtracted from
         receipt time when stamping poses. pose_offset: bench-measured
         camera-vs-pose clock offset (see flight/pose_buffer.py)."""
         from pymavlink import mavutil          # lazy: only for real/SITL flights
+        from flight.fc_params import BRAIN_SYSID, BRAIN_COMPID
         self.mavutil = mavutil
+        # The brain talks as system BRAIN_SYSID and sends a 1 Hz heartbeat. Each
+        # Pixhawk treats that id as its GCS (MAV_GCS_SYSID / SYSID_MYGCS) and RTLs
+        # when it goes quiet (FS_GCS_ENABLE=1): brain crash = every drone flies home.
+        self.sysid = BRAIN_SYSID if source_system is None else source_system
+        self._hb_last = 0.0
+        self.heartbeats = True                 # tests set False to simulate a brain crash
         self.frame = frame
         self.servo, self.pwm_release, self.pwm_hold = servo, pwm_release, pwm_hold
         self.links, self.cache, self._rel, self.poses = {}, {}, {}, {}
         self.link_latency = link_latency
         ids = ids or [f"D{i + 1}" for i in range(len(urls))]
         for did, url in zip(ids, urls):
-            m = mavutil.mavlink_connection(url)
+            m = mavutil.mavlink_connection(url, source_system=self.sysid,
+                                           source_component=BRAIN_COMPID)
             hb = m.wait_heartbeat(timeout=heartbeat_timeout)
             if hb is None:
                 raise RuntimeError(f"{did}: no heartbeat on {url} within {heartbeat_timeout}s")
             m.mav.request_data_stream_send(m.target_system, m.target_component,
                                            mavutil.mavlink.MAV_DATA_STREAM_ALL, 10, 1)
             self.links[did] = m
+            self.send_heartbeats(force=True)
             self.cache[did] = dict(lat=None, lon=None, alt=0.0, battery=100.0,
                                    armed=False, mode="UNKNOWN",
                                    roll=0.0, pitch=0.0, yaw=0.0, wind=(0.0, 0.0))
@@ -88,6 +97,7 @@ class MavlinkFlightController(FlightController):
             m.arducopter_arm()
             t_try = time.monotonic()
             while time.monotonic() - t_try < 2.0:
+                self.send_heartbeats()             # drones already flying must keep hearing us
                 msg = m.recv_match(type=["HEARTBEAT", "STATUSTEXT"], blocking=True, timeout=0.5)
                 if msg is None:
                     continue
@@ -121,8 +131,20 @@ class MavlinkFlightController(FlightController):
                   self.servo, self.pwm_release)
         self._rel[did] = time.monotonic()      # re-arm the servo after 0.6 s in poll()
 
+    def send_heartbeats(self, force=False):
+        """1 Hz brain heartbeat to every drone (called from poll())."""
+        now = time.monotonic()
+        if not self.heartbeats or (not force and now - self._hb_last < 1.0):
+            return
+        self._hb_last = now
+        mav = self.mavutil.mavlink
+        for m in self.links.values():
+            m.mav.heartbeat_send(mav.MAV_TYPE_ONBOARD_CONTROLLER, mav.MAV_AUTOPILOT_INVALID,
+                                 0, 0, mav.MAV_STATE_ACTIVE)
+
     def poll(self):
         mav = self.mavutil.mavlink
+        self.send_heartbeats()
         for did, m in self.links.items():
             c = self.cache[did]
             while True:
@@ -199,6 +221,7 @@ class MavlinkFlightController(FlightController):
         m.mav.mission_count_send(m.target_system, m.target_component, n, ftype)
         t0 = time.monotonic()
         while time.monotonic() - t0 < timeout:
+            self.send_heartbeats()
             msg = m.recv_match(type=["MISSION_REQUEST_INT", "MISSION_REQUEST", "MISSION_ACK"],
                                blocking=True, timeout=1.0)
             if msg is None:
