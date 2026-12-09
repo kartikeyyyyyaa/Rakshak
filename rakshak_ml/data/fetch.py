@@ -83,14 +83,20 @@ def fetch_visdrone(root, splits=("train", "val"), cache_dir=None):
 
 
 # ---------------------------------------------------------------- Roboflow
-def roboflow_latest_version(api_key, workspace, project):
+def roboflow_versions(api_key, workspace, project):
+    """Published version numbers of a Roboflow project, newest first."""
     url = f"https://api.roboflow.com/{workspace}/{project}?api_key={api_key}"
     with urllib.request.urlopen(url) as r:
         meta = json.load(r)
-    versions = [int(str(v["id"]).rsplit("/", 1)[-1]) for v in meta.get("versions", [])]
+    versions = sorted({int(str(v["id"]).rsplit("/", 1)[-1]) for v in meta.get("versions", [])},
+                      reverse=True)
     if not versions:
         raise RuntimeError(f"{workspace}/{project}: no published versions")
-    return max(versions)
+    return versions
+
+
+def roboflow_latest_version(api_key, workspace, project):
+    return roboflow_versions(api_key, workspace, project)[0]
 
 
 def fetch_roboflow(api_key, name, root, version=None, fmt="yolov8"):

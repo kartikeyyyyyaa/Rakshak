@@ -121,13 +121,38 @@ def roboflow_export_link(api_key, workspace, project, version, fmt="yolov8", wai
         time.sleep(5)
 
 
-def _source_url(item, roboflow_key, log):
+def _http_reason(e, api_key=None):
+    """Roboflow's own explanation from an HTTPError body (key redacted)."""
+    try:
+        body = e.read()[:300].decode(errors="replace")
+    except Exception:
+        body = ""
+    if api_key:
+        body = body.replace(api_key, "<key>")
+    return f"HTTP {getattr(e, 'code', '?')} {body}".strip()
+
+
+def _source_url(item, roboflow_key, log, max_versions=4):
+    """Export link for a URL or Roboflow item. Roboflow sometimes refuses to
+    export a project's newest version (HTTP 400, e.g. a version with heavy
+    augmentation that the free plan cannot export); then older versions are
+    tried, newest first."""
     if item["kind"] == "url":
         return item["url"]
     ws, proj, _ = fetch.ROBOFLOW[item["name"]]
-    v = fetch.roboflow_latest_version(roboflow_key, ws, proj)
-    log(f"    Roboflow {ws}/{proj} version {v}")
-    return roboflow_export_link(roboflow_key, ws, proj, v, log=log)
+    versions = fetch.roboflow_versions(roboflow_key, ws, proj)
+    errors = []
+    for v in versions[:max_versions]:
+        log(f"    Roboflow {ws}/{proj} version {v}")
+        try:
+            return roboflow_export_link(roboflow_key, ws, proj, v, log=log)
+        except urllib.error.HTTPError as e:
+            if e.code not in (400, 403, 404):
+                raise
+            why = _http_reason(e, roboflow_key)
+            errors.append(f"v{v}: {why}")
+            log(f"    version {v} refused ({why}); trying an older version")
+    raise RuntimeError("Roboflow refused every version tried: " + " | ".join(errors))
 
 
 def run_queue(drive_root, roboflow_key=None, only=None, tmp_dir="/content/dl_tmp",

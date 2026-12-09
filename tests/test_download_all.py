@@ -160,3 +160,43 @@ class TestQueue(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestRoboflowVersionFallback(unittest.TestCase):
+    """Roboflow refused HERIDAL v9 with HTTP 400 on 9 Dec: older versions are tried."""
+
+    def test_falls_back_to_an_older_version(self):
+        import io
+        import urllib.error
+        from unittest import mock
+        from rakshak_ml.data import download_all as da, fetch
+
+        def export(key, ws, proj, v, log=print):
+            if v == 9:
+                raise urllib.error.HTTPError("u", 400, "Bad Request", {},
+                                             io.BytesIO(b'{"error": "too big for SECRETKEY"}'))
+            return f"https://example/{proj}-v{v}.zip"
+
+        logs = []
+        with mock.patch.object(fetch, "roboflow_versions", return_value=[9, 8, 7]), \
+                mock.patch.object(da, "roboflow_export_link", side_effect=export):
+            url = da._source_url(dict(name="heridal", kind="roboflow"), "SECRETKEY", logs.append)
+        self.assertEqual(url, "https://example/heridal-frmmn-v8.zip")
+        self.assertTrue(any("version 9 refused" in l for l in logs))
+        self.assertFalse(any("SECRETKEY" in l for l in logs))       # key never logged
+
+    def test_every_version_refused_is_a_clear_error(self):
+        import io
+        import urllib.error
+        from unittest import mock
+        from rakshak_ml.data import download_all as da, fetch
+
+        def export(key, ws, proj, v, log=print):
+            raise urllib.error.HTTPError("u", 400, "Bad Request", {}, io.BytesIO(b"no"))
+
+        with mock.patch.object(fetch, "roboflow_versions", return_value=[3, 2]), \
+                mock.patch.object(da, "roboflow_export_link", side_effect=export):
+            with self.assertRaises(RuntimeError) as cm:
+                da._source_url(dict(name="heridal", kind="roboflow"), "k", lambda *_: None)
+        self.assertIn("v3", str(cm.exception))
+        self.assertIn("v2", str(cm.exception))
