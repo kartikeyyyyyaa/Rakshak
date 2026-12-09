@@ -1,0 +1,162 @@
+{
+ "finetuned": {
+  "ap": 0.29,
+  "best_thr": 0.1,
+  "best": {
+   "precision": 0.64,
+   "recall": 0.3,
+   "f1": 0.409,
+   "tp": 363,
+   "fp": 204,
+   "gt": 1210,
+   "fp_per_frame": 0.348,
+   "recall_by_situation": {
+    "dry": 0.502,
+    "lying": 0.0,
+    "occluded": 0.012,
+    "roof": 0.755,
+    "swimming": 0.0,
+    "water": 0.396
+   },
+   "gt_by_situation": {
+    "roof": 102,
+    "dry": 299,
+    "lying": 189,
+    "water": 338,
+    "swimming": 111,
+    "occluded": 171
+   },
+   "people_found_once": 0.468,
+   "people_found_3plus": 0.355,
+   "people": 62
+  }
+ },
+ "heridal_v8s": {
+  "ap": 0.365,
+  "best_thr": 0.25,
+  "best": {
+   "precision": 0.656,
+   "recall": 0.403,
+   "f1": 0.499,
+   "tp": 488,
+   "fp": 256,
+   "gt": 1210,
+   "fp_per_frame": 0.436,
+   "recall_by_situation": {
+    "dry": 0.378,
+    "lying": 0.566,
+    "occluded": 0.246,
+    "roof": 0.069,
+    "swimming": 0.27,
+    "water": 0.559
+   },
+   "gt_by_situation": {
+    "roof": 102,
+    "dry": 299,
+    "lying": 189,
+    "water": 338,
+    "swimming": 111,
+    "occluded": 171
+   },
+   "people_found_once": 0.645,
+   "people_found_3plus": 0.565,
+   "people": 62
+  }
+ },
+ "seadronessee_v8s": {
+  "ap": 0.5,
+  "best_thr": 0.45,
+  "best": {
+   "precision": 0.765,
+   "recall": 0.395,
+   "f1": 0.521,
+   "tp": 478,
+   "fp": 147,
+   "gt": 1210,
+   "fp_per_frame": 0.25,
+   "recall_by_situation": {
+    "dry": 0.355,
+    "lying": 0.487,
+    "occluded": 0.035,
+    "roof": 0.02,
+    "swimming": 0.306,
+    "water": 0.704
+   },
+   "gt_by_situation": {
+    "roof": 102,
+    "dry": 299,
+    "lying": 189,
+    "water": 338,
+    "swimming": 111,
+    "occluded": 171
+   },
+   "people_found_once": 0.565,
+   "people_found_3plus": 0.516,
+   "people": 62
+  }
+ },
+ "finetuned+seadronessee_v8s": {
+  "ap": 0.577,
+  "best_thr": 0.45,
+  "best": {
+   "precision": 0.76,
+   "recall": 0.469,
+   "f1": 0.58,
+   "tp": 568,
+   "fp": 179,
+   "gt": 1210,
+   "fp_per_frame": 0.305,
+   "recall_by_situation": {
+    "dry": 0.441,
+    "lying": 0.492,
+    "occluded": 0.088,
+    "roof": 0.392,
+    "swimming": 0.351,
+    "water": 0.737
+   },
+   "gt_by_situation": {
+    "roof": 102,
+    "dry": 299,
+    "lying": 189,
+    "water": 338,
+    "swimming": 111,
+    "occluded": 171
+   },
+   "people_found_once": 0.661,
+   "people_found_3plus": 0.565,
+   "people": 62
+  }
+ },
+ "finetuned+heridal_v8s+seadronessee_v8s": {
+  "ap": 0.584,
+  "best_thr": 0.55,
+  "best": {
+   "precision": 0.748,
+   "recall": 0.52,
+   "f1": 0.613,
+   "tp": 629,
+   "fp": 212,
+   "gt": 1210,
+   "fp_per_frame": 0.361,
+   "recall_by_situation": {
+    "dry": 0.478,
+    "lying": 0.608,
+    "occluded": 0.222,
+    "roof": 0.353,
+    "swimming": 0.441,
+    "water": 0.734
+   },
+   "gt_by_situation": {
+    "roof": 102,
+    "dry": 299,
+    "lying": 189,
+    "water": 338,
+    "swimming": 111,
+    "occluded": 171
+   },
+   "people_found_once": 0.71,
+   "people_found_3plus": 0.629,
+   "people": 62
+  }
+ }
+}
