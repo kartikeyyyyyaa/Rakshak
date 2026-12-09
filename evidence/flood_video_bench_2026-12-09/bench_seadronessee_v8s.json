@@ -1,0 +1,113 @@
+{
+ "name": "seadronessee_v8s",
+ "weights": "seadronessee_v8s.pt",
+ "video": "flood_test_clean.mp4",
+ "frames_scored": 352,
+ "camera_fps": 3,
+ "video_step": 10,
+ "ms_per_frame": 3978.1,
+ "status_messages": 353,
+ "wall_s": 1439.0,
+ "thresholds": {
+  "0.05": {
+   "recall": 0.767,
+   "precision": 0.089,
+   "tp": 560,
+   "fp": 5697,
+   "gt": 730,
+   "fp_per_frame": 16.185,
+   "fp_per_ha": 107.07,
+   "people": 61,
+   "people_seen_once": 0.885,
+   "people_seen_3x": 0.77,
+   "recall_by_situation": {
+    "dry": 0.637,
+    "lying": 0.876,
+    "occluded": 0.438,
+    "roof": 0.81,
+    "swimming": 0.97,
+    "water": 0.912
+   }
+  },
+  "0.10": {
+   "recall": 0.701,
+   "precision": 0.131,
+   "tp": 512,
+   "fp": 3411,
+   "gt": 730,
+   "fp_per_frame": 9.69,
+   "fp_per_ha": 64.1,
+   "people": 61,
+   "people_seen_once": 0.836,
+   "people_seen_3x": 0.721,
+   "recall_by_situation": {
+    "dry": 0.575,
+    "lying": 0.85,
+    "occluded": 0.39,
+    "roof": 0.524,
+    "swimming": 0.97,
+    "water": 0.858
+   }
+  },
+  "0.15": {
+   "recall": 0.648,
+   "precision": 0.169,
+   "tp": 473,
+   "fp": 2326,
+   "gt": 730,
+   "fp_per_frame": 6.608,
+   "fp_per_ha": 43.71,
+   "people": 61,
+   "people_seen_once": 0.787,
+   "people_seen_3x": 0.672,
+   "recall_by_situation": {
+    "dry": 0.547,
+    "lying": 0.814,
+    "occluded": 0.333,
+    "roof": 0.254,
+    "swimming": 0.939,
+    "water": 0.833
+   }
+  },
+  "0.25": {
+   "recall": 0.585,
+   "precision": 0.269,
+   "tp": 427,
+   "fp": 1160,
+   "gt": 730,
+   "fp_per_frame": 3.295,
+   "fp_per_ha": 21.8,
+   "people": 61,
+   "people_seen_once": 0.754,
+   "people_seen_3x": 0.639,
+   "recall_by_situation": {
+    "dry": 0.514,
+    "lying": 0.708,
+    "occluded": 0.19,
+    "roof": 0.175,
+    "swimming": 0.864,
+    "water": 0.819
+   }
+  },
+  "0.40": {
+   "recall": 0.453,
+   "precision": 0.503,
+   "tp": 331,
+   "fp": 327,
+   "gt": 730,
+   "fp_per_frame": 0.929,
+   "fp_per_ha": 6.15,
+   "people": 61,
+   "people_seen_once": 0.607,
+   "people_seen_3x": 0.541,
+   "recall_by_situation": {
+    "dry": 0.447,
+    "lying": 0.611,
+    "occluded": 0.057,
+    "roof": 0.079,
+    "swimming": 0.455,
+    "water": 0.691
+   }
+  }
+ }
+}

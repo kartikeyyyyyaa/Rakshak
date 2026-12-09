@@ -93,10 +93,14 @@ class CoverageLedger:
         The swarm passes the drones it *believes* are up (from the mesh), so a
         drone that has just died keeps its band until its peers notice.
         """
-        n = max(1, len(drones))
+        searchers = [d for d in drones if getattr(d, "role", "both") != "deliver"] or list(drones)
+        n = max(1, len(searchers))
         cuts = self._area_cuts(n)
-        for i, d in enumerate(drones):
+        for i, d in enumerate(searchers):
             d.band = (cuts[i], cuts[i + 1])
+        for d in drones:
+            if d not in searchers:
+                d.band = (0.0, 0.0)
 
     def _area_cuts(self, n, samples=200):
         x_lo, _, x_hi, _ = geo.bbox(self.poly)
@@ -201,7 +205,7 @@ class CoverageLedger:
         Cells are approached at a point pulled inside the geofence margin."""
         best, bd = None, 1e18
         best_any, bd_any = None, 1e18
-        m = config.GEOFENCE_MARGIN + 1.0
+        m = config.GEOFENCE_MARGIN + config.GEOFENCE_PLAN_MARGIN   # same keep-out as lanes
         for gy in range(GN):
             for gx in range(GN):
                 k = gy * GN + gx

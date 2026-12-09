@@ -39,7 +39,7 @@ class LinkedWorld(World):
         w = getattr(self.fc, "wind_estimate", None)
         return w() if callable(w) else (0.0, 0.0)
 
-    def confirm_look(self, d, track):
+    def confirm_look(self, d, track, served=()):
         if self.confirm is None:
             return True, None          # no confirm sensor wired: trust the fused fix
         return self.confirm(d, track)

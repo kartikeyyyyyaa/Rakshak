@@ -63,6 +63,15 @@ class TestPerceptionLink(unittest.TestCase):
         self.assertIn("rakshak_person@1a2b3c4d", fixes[0].evidence)
         self.assertTrue(self.link.healthy)
 
+    def test_only_person_class_boxes_become_survivors(self):
+        # a multi-class model (SeaDronesSee: swimmer/boat/jetski...) must not turn a boat into a person
+        msg = det_msg(dets=[(1152, 648), (1300, 700)])
+        msg["detections"][1]["cls"] = 1
+        self.send(msg)
+        fixes = self.link.poll()
+        self.assertEqual(len(fixes), 1)
+        self.assertEqual(self.link.stats.get("other_class"), 1)
+
     def test_frame_without_pose_is_dropped_not_guessed(self):
         self.send(det_msg(t=-1.0, dets=[(1000, 600)]))
         self.assertEqual(self.link.poll(), [])

@@ -111,3 +111,28 @@ GEOFENCE_PLAN_MARGIN = 6.0   # m; routes are planned at least this far inside th
 PERCEPTION_PORT = 14650      # detections / status JSON from rakshak_ml.runtime.service
 HEIGHT_PORT = 14652          # brain -> perception: {"height_agl_m": ...}
 PERCEPTION_TIMEOUT = 2.0     # s with no message = perception is DOWN (not "nobody there")
+
+# --- Roles and real-time vertical costs (strategy study, Dec 2026) -------
+# Drone.role: "both" (scout + deliver, default), "scout" (search only) or
+# "deliver" (waits at a staging point, flies only deliveries).
+DEFER_DELIVERY = False       # True = whole area searched first, then deliver;
+                             # "own" = each drone delivers once its own lanes are done
+STAGING = None               # (x, y) where idle delivery drones wait; None = area centre
+DESCEND_TO_CONFIRM_S = 0.0   # extra seconds: cruise -> confirm height (real: ~12 s)
+DESCEND_TO_RELEASE_S = 0.0   # extra seconds: confirm -> release height (real: ~7 s)
+CLIMB_AFTER_DROP_S = 0.0     # extra seconds: release -> cruise height (real: ~14 s)
+LAND_S = 0.0                 # extra seconds to descend and land on the pad (real: ~20 s)
+
+# Detector classes that mean "a person" (all others -- boat, buoy, car ... from a
+# multi-class model such as SeaDronesSee or COCO -- are ignored by PerceptionLink).
+PERSON_CLASSES = (0,)
+
+# Task leases: an awarded survivor is held by one drone only while that drone is
+# making progress. Lease = LEASE_BASE_S + LEASE_TRAVEL_FACTOR x its travel time,
+# renewed when it reaches the survivor (DROP). An expired lease goes back to the
+# auction and that drone may not re-bid on it for LEASE_COOLDOWN_S.
+LEASE_BASE_S = 60.0
+LEASE_TRAVEL_FACTOR = 2.0
+LEASE_DROP_S = 120.0
+LEASE_COOLDOWN_S = 30.0
+HOLD_LOW_MAX_S = 15.0        # a low drone waits at most this long for traffic above to pass

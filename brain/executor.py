@@ -33,7 +33,7 @@ def step(drone, world, registry, coverage, dt, policy=None, payload=None, hold=F
     yield this tick: it hovers in place but keeps its plan."""
     if drone.state in ("DEAD", "LANDED"):
         return
-    drone.battery -= world.drain_rate() * dt
+    drone.battery -= world.drain_rate() * getattr(drone, "drain_mult", 1.0) * dt
 
     if hold and drone.state in ("SWEEP", "DELIVER", "RTH"):
         drone.act = "Holding for traffic"
@@ -65,11 +65,15 @@ def _sweep(drone, world, registry, coverage, dt, policy):
             world.move_toward(drone, hint[0], hint[1], dt)
             drone.act = "Revisiting for a better fix"
             return
+    if getattr(drone, "role", "both") == "deliver":
+        _stand_by(drone, world, registry, coverage, dt)
+        return
     wp = coverage.next_waypoint(drone)
     if wp is None:
         wp = coverage.nearest_unswept(drone)
     if wp is None:
-        if any(t.confirmed and not t.delivered for t in registry.tracks):
+        if drone.kits > 0 and any(t.confirmed and not t.delivered and not t.rejected
+                                  for t in registry.tracks):
             drone.act = "Standing by for tasking"
         else:
             drone.state = "RTH"
@@ -77,6 +81,25 @@ def _sweep(drone, world, registry, coverage, dt, policy):
         return
     world.move_toward(drone, wp[0], wp[1], dt)
     drone.act = f"Sweeping sector {_band_name(drone)}"
+
+
+def _stand_by(drone, world, registry, coverage, dt):
+    """A delivery-only drone waits at the staging point (camera still on)
+    until the auction hands it a survivor; it goes home once the search is
+    finished and nothing is left to deliver."""
+    if drone.kits <= 0 or (coverage.fraction() >= 0.999 and not any(
+            t.confirmed and not t.delivered and not t.rejected for t in registry.tracks)):
+        drone.state = "RTH"
+        drone.act = "Search complete -- returning"
+        return
+    sx, sy = config.STAGING or _centre(coverage)
+    world.move_toward(drone, sx, sy, dt)
+    drone.act = "Staging for deliveries"
+
+
+def _centre(coverage):
+    poly = coverage.poly
+    return (sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly))
 
 
 def _deliver(drone, world, registry, coverage, dt):
@@ -89,10 +112,18 @@ def _deliver(drone, world, registry, coverage, dt):
         drone.queue.pop(0)
         return
     drone.act = f"Delivering to {t.id} (+{len(drone.queue)-1} queued)"
-    if world.move_toward(drone, t.x, t.y, dt):
+    if world.move_toward(drone, *_inside(t.x, t.y), dt):
+        # two survivors close together can pull two drones down side by side:
+        # only one drone may be low in the same spot, the other waits above
+        busy = next((o for o in world.drones if o is not drone and o.state == "DROP"
+                     and ((o.x - drone.x) ** 2 + (o.y - drone.y) ** 2) ** 0.5 < config.SEP_PLAN), None)
+        if busy is not None:
+            drone.act = f"Waiting above: {busy.id} is low nearby"
+            drone.waiting_on = (busy.id, world.t)     # the low drone must not wait for us
+            return
         drone.state = "DROP"
         drone.phase = "CONFIRM"
-        drone.dwell = config.CONFIRM_DWELL
+        drone.dwell = config.CONFIRM_DWELL + config.DESCEND_TO_CONFIRM_S
         drone.confirm_misses = 0
         drone.confirm_hits = 0
         t.status = "LEASED"
@@ -101,6 +132,55 @@ def _deliver(drone, world, registry, coverage, dt):
 # --- the closed-loop drop ---------------------------------------------------
 LOW_CONF = 0.6      # scout confidence below this needs two positive confirm looks
 DUP_RADIUS = 2.5    # m; a precise fix this close to a served survivor is that survivor
+STRONG_HITS = 6     # sightings that make a track "strong" even if each box was weak
+
+
+HOVER_KEEP_IN = 4.0   # m beyond the breach margin a hover point must stay inside (arrival tolerance + drift)
+
+
+def _inside(x, y):
+    """Pull a hover point (confirm / release) inside the geofence margin.
+
+    A survivor lying right at the edge of the field must not drag the drone
+    across the fence (a breach costs 20 points and sends it home with its
+    remaining kits); the kit lands a couple of metres off instead."""
+    m = config.GEOFENCE_MARGIN + HOVER_KEEP_IN
+    if not config.BOUNDARY:
+        return (min(max(x, m), config.WORLD_W - m), min(max(y, m), config.WORLD_H - m))
+    from mission import geometry as geo
+    poly = config.BOUNDARY
+    if geo.inside_with_margin(poly, x, y, m):
+        return x, y
+    cx = sum(p[0] for p in poly) / len(poly)
+    cy = sum(p[1] for p in poly) / len(poly)
+    for k in range(1, 41):
+        f = k / 40.0
+        px, py = x + f * (cx - x), y + f * (cy - y)
+        if geo.inside_with_margin(poly, px, py, m):
+            return px, py
+    return cx, cy
+
+
+def _traffic_above(drone, world):
+    """A drone at cruise height within SEP_PLAN of this low drone, if any.
+
+    A drone that is itself waiting for THIS drone to climb away does not
+    count: otherwise both wait for each other forever (seen in the 1 ha
+    study: three drones stuck for 5 minutes until the mission clock)."""
+    for o in world.drones:
+        if o is drone or not o.flying or o.state == "DROP" or getattr(o, "low", False):
+            continue
+        w = getattr(o, "waiting_on", None)
+        if w is not None and w[0] == drone.id and world.t - w[1] <= 1.0:
+            continue
+        if ((o.x - drone.x) ** 2 + (o.y - drone.y) ** 2) ** 0.5 < config.SEP_PLAN:
+            return o
+    return None
+
+
+def _kit_point(track):
+    """Where this track's kit was aimed (falls back to the fused position)."""
+    return getattr(track, "aim", None) or (track.x, track.y)
 
 
 def _finish_task(drone):
@@ -125,12 +205,17 @@ def _drop(drone, world, registry, dt, payload):
         drone.act = f"Confirming {t.id} from {config.CONFIRM_ALT:.0f} m"
         # servo over the fix; the look only starts once we are there (on real
         # vehicles that includes the descent to the confirm height)
-        if not world.move_toward(drone, t.x, t.y, dt):
+        if not world.move_toward(drone, *_inside(t.x, t.y), dt):
             return
         drone.dwell = getattr(drone, "dwell", 0.0) - dt
         if drone.dwell > 0:
             return
-        present, fix = world.confirm_look(drone, t)
+        served = [_kit_point(o) for o in registry.tracks
+                  if o is not t and o.delivered and not o.rejected and o.status != "DUPLICATE"]
+        try:
+            present, fix = world.confirm_look(drone, t, served=served)
+        except TypeError:                       # older confirm hooks
+            present, fix = world.confirm_look(drone, t)
         if present and t.conf < LOW_CONF and getattr(drone, "confirm_hits", 0) < 1:
             # a weak scout candidate must be confirmed on two looks, not one
             drone.confirm_hits = 1
@@ -138,13 +223,17 @@ def _drop(drone, world, registry, dt, payload):
             return
         if not present:
             drone.confirm_misses = getattr(drone, "confirm_misses", 0) + 1
-            if drone.confirm_misses < 2:
+            # a strong scout track (confident, or seen many times) gets a third
+            # look before it is thrown away
+            # (rejecting a real person costs far more than 1.5 s of hover)
+            strong = t.conf >= LOW_CONF or getattr(t, "hits", 0) >= STRONG_HITS
+            if drone.confirm_misses < (3 if strong else 2):
                 drone.dwell = config.CONFIRM_DWELL            # one more look
                 return
             t.rejected = True
             t.status = "REJECTED"
             t.assigned = None
-            world._log("confirm", f"{drone.id}: nobody at {t.id} on two low looks "
+            world._log("confirm", f"{drone.id}: nobody at {t.id} on {drone.confirm_misses} low looks "
                                   f"-- rejected, kit kept")
             _finish_task(drone)
             return
@@ -156,7 +245,9 @@ def _drop(drone, world, registry, dt, payload):
             # already has a kit (a ghost track, or a decoy next to a real person)
             twin = next((o for o in registry.tracks
                          if o is not t and o.delivered and not o.rejected
-                         and ((o.x - t.x) ** 2 + (o.y - t.y) ** 2) ** 0.5 <= DUP_RADIUS), None)
+                         and o.status != "DUPLICATE"
+                         and ((_kit_point(o)[0] - t.x) ** 2
+                              + (_kit_point(o)[1] - t.y) ** 2) ** 0.5 <= DUP_RADIUS), None)
             if twin is not None:
                 t.delivered = True
                 t.assigned = None
@@ -166,7 +257,8 @@ def _drop(drone, world, registry, dt, payload):
                 _finish_task(drone)
                 return
         wind = world.wind_estimate()
-        drone.release = drop_model.release_point(t.x, t.y, config.RELEASE_ALT, wind=wind)
+        t.aim = (t.x, t.y)        # frozen: later sightings may nudge t.x/t.y, the kit stays put
+        drone.release = _inside(*drop_model.release_point(t.x, t.y, config.RELEASE_ALT, wind=wind))
         drone.phase = "RELEASE"
         return
 
@@ -175,6 +267,14 @@ def _drop(drone, world, registry, dt, payload):
         drone.act = f"Lining up drop on {t.id}"
         if not world.move_toward(drone, rx, ry, dt):
             return
+        if config.DESCEND_TO_RELEASE_S > 0:          # descend to the release height
+            left = getattr(drone, "descend_left", None)
+            if left is None:
+                drone.descend_left = config.DESCEND_TO_RELEASE_S
+            drone.descend_left -= dt
+            if drone.descend_left > 0:
+                return
+            drone.descend_left = None
         nonce = payload.new_nonce(drone.id) if payload else f"{drone.id}@{world.t:.1f}"
         jam = world.rng.random() < config.BAY_JAM_PROB
         impact = None if jam else world.kit_impact(drone, (rx, ry))
@@ -193,7 +293,7 @@ def _drop(drone, world, registry, dt, payload):
             ev.error_true = world.kit_landed(impact, t)
         drone.pending_event = (ev, impact, jam)
         drone.phase = "VERIFY"
-        drone.dwell = config.VERIFY_DWELL
+        drone.dwell = config.VERIFY_DWELL + config.CLIMB_AFTER_DROP_S
         drone.act = "Releasing payload"
         return
 
@@ -202,6 +302,18 @@ def _drop(drone, world, registry, dt, payload):
     drone.dwell -= dt
     if drone.dwell > 0:
         return
+    # climbing back to cruise height: only when nobody is passing overhead,
+    # and never for longer than HOLD_LOW_MAX_S (a hovering drone above is not
+    # "passing"; the altitude layers still keep the climb clear of it)
+    above = _traffic_above(drone, world)
+    if above is not None:
+        if getattr(drone, "hold_low_since", None) is None:
+            drone.hold_low_since = world.t
+        if world.t - drone.hold_low_since < config.HOLD_LOW_MAX_S:
+            drone.dwell = 0.0
+            drone.act = f"Holding low: {above.id} passing above"
+            return
+    drone.hold_low_since = None
     ev, impact, jam = drone.pending_event
     observed = None if jam else world.observe_kit(drone, impact)
     if payload:
@@ -249,6 +361,12 @@ def _return(drone, world, dt):
     if not cleared:
         drone.act = (drone.failsafe or "Returning") + " -- holding for the pad"
     if world.move_toward(drone, target[0], target[1], dt) and cleared:
+        if config.LAND_S > 0:                         # the descent onto the pad
+            left = getattr(drone, "land_left", None)
+            drone.land_left = (config.LAND_S if left is None else left) - dt
+            if drone.land_left > 0:
+                drone.act = "Landing"
+                return
         drone.state = "LANDED"
         drone.act = "Landed safely"
         drone.landed_at = (round(drone.x, 2), round(drone.y, 2))

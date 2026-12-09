@@ -22,6 +22,7 @@ from brain.policy import RuleBasedPolicy
 from brain.mesh import MeshBus
 from brain.payload import PayloadManager
 from brain.traffic import TrafficManager
+from brain import traffic as traffic_mod
 from brain import allocator, executor, safety, scoring
 
 
@@ -60,7 +61,7 @@ class Swarm:
         self.coverage.partition(known)
         r = self.world.detect_radius()
         for d in known:
-            if d.state != "DEAD":
+            if d.state != "DEAD" and getattr(d, "role", "both") != "deliver":
                 self.coverage.plan_route(d, r)
         bands = " ".join(f"{d.id}[{d.band[0]*100:.0f}-{d.band[1]*100:.0f}%]" for d in known)
         if self.mesh.leader:
@@ -120,7 +121,9 @@ class Swarm:
         self._alloc_t += dt
         if self._alloc_t >= 0.4:
             self._alloc_t = 0.0
-            allocator.allocate(reg, w.drones, w, mesh=mesh, payload=self.payload)
+            allocator.expire_leases(reg, w.drones, w, mesh=mesh)
+            allocator.allocate(reg, w.drones, w, mesh=mesh, payload=self.payload,
+                               coverage=self.coverage)
 
         # 3. mission-level failsafes
         self.monitor.step(w)
@@ -161,6 +164,8 @@ class Swarm:
                 mesh.send(d.id, "ALL", "DROP",
                           f"kit released for {head or '?'}, {d.kits} left")
 
+        traffic_mod.update_low(w.drones)      # who has climbed back to cruise height
+
         # 5. reconcile tasks; re-plan when peers declare a drone lost
         self._reconcile()
         if newly_lost:
@@ -200,6 +205,9 @@ class Swarm:
             if (d is None or d.id in lost or d.state == "LANDED"
                     or t.id not in d.queue):
                 t.assigned = None
+                t.lease_until = None
+                if t.status == "LEASED":
+                    t.status = "CONFIRMED"
         # queues only hold live, undelivered tracks actually assigned to that drone
         for d in self.world.drones:
             if d.id in lost:

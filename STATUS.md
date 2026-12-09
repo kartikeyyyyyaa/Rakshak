@@ -10,7 +10,7 @@ Status words follow the task-allocation document's definition of done:
 Nothing below is VALIDATED on a real drone yet. Do not report a SIM-VALIDATED feature as flight-proven.
 
 ```bash
-python -m unittest discover          # 98 tests, standard library only
+python -m unittest discover          # 129 tests (calibration test needs opencv)
 python evaluate.py --seeds 20        # scoreboard incl. the NIDAR score (600 max)
 python feasibility.py --sweep        # mass / endurance / coverage / time budget
 python run.py dense --mission missions/sample_flood_zone.plan --report results/demo
@@ -40,15 +40,115 @@ python fly.py --fake --mission missions/sample_flood_zone.plan
 
 | Scenario | Rescued | NIDAR score (mean / min) | Kit error | Kits ≤ 1 m | False alarms rejected | Fence breaches | Min separation |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| calm (6) | 100 % | 418 / 414 of 420 possible | 0.53 m | 5.8 / 6 | – | 0 | 10.0 m |
-| dense (10) | 99 % | 595 / 568 of 600 | 0.56 m | 9.3 / 10 | – | 0 | 8.0 m |
-| decoys (6 + 4 decoys) | 99 % | 415 / 375 | 0.55 m | 5.5 | 3.8 / 4 | 0 | 9.9 m |
-| nidar_max (10, 2 drones × 5 kits) | 88 % | 561 / 498 | 0.56 m | 8.3 | – | 0 | 8.2 m |
-| drone_loss (8, D2 dies) | 94 % | 444 / 394 | 0.57 m | 6.9 | – | 0 | 9.9 m |
-| comms_loss | 100 % | 418 / 414 | 0.55 m | 5.6 | – | 0 | 9.9 m |
-| storm | 58 % | 287 / 175 | 0.68 m | 2.9 | – | 0 | 9.5 m |
+| calm (6) | 100 % | 419 / 408 | 0.51 m | 5.8 | – | 0 | 9.7 m |
+| dense (10) | 100 % | 596 / 588 | 0.55 m | 9.35 | – | 0 | 9.9 m |
+| decoys (6 + 4 decoys) | 100 % | 417 / 408 | 0.55 m | 5.55 | 3.8 | 0 | 9.2 m |
+| nidar_max (10, 2 drones × 5 kits) | 94 % | 577 / 484 | 0.55 m | 8.9 | – | 0 | 9.2 m |
+| drone_loss (8, D2 dies) | 97 % | 447 / 397 | 0.54 m | 7.05 | – | 0 | 9.9 m |
+| comms_loss | 100 % | 418 / 408 | 0.54 m | 5.6 | – | 0 | 9.9 m |
+| storm | 67 % | 323 / 255 | 0.58 m | 3.7 | – | 0 | 9.6 m |
 
-The simulator compresses battery life (about 2.7 min) and has no 3D flight. That is why `storm` and `nidar_max` run out of battery. Use `feasibility.py` for the real-time and energy budget. The kit error assumes the confirm-stage visual fix has σ = 0.35 m, which is an estimate. Measure it.
+The simulator compresses battery life (about 2.7 min) and has no 3D flight. That is why `storm` and `nidar_max` run out of battery. Min separation is horizontal, between drones at the same height band. A drone low over a survivor is now tracked as "low" until it has climbed clear (`traffic.update_low`), and it waits low while another drone is passing overhead (at most `HOLD_LOW_MAX_S` = 15 s, and never for a drone that is itself waiting for it). Every scenario now keeps at least 9.2 m (was 5.7 m in `nidar_max`). Use `feasibility.py` for the real-time and energy budget. The kit error assumes the confirm-stage visual fix has σ = 0.35 m, which is an estimate. Measure it.
+
+## Scouts vs delivery drones: which 3-drone split is fastest? (`tools/strategy_study.py`)
+
+Same brain, same randomised flood zones (10 survivors at least 8 m apart + 3 decoys). Every strategy carries
+12 kits. Clock = until every drone is back on the pad. Vertical timings are **measured from our own 3-drone
+ArduPilot SITL mission logs** with `fieldtest/flight_log.py` (`evidence/flight_log_sitl_2026-12-09/`):
+descend to confirm height 16.2 s, confirm to release 6.8 s, climb back 14.5 s, **landing 39.1 s** (the
+earlier estimate was 15 s). Also 10 m/s cruise, 15-min battery, 15 % reserve, 26 m search radius (52 m camera
+swath at 40 m), heavier drones drain faster. 10 ha: 20 layouts; 1 ha: 30 layouts.
+Command: `python tools/strategy_study.py --from-log evidence/flight_log_sitl_2026-12-09/flight_log.json [--size 100]`.
+
+| | Strategy | 10 ha mean / worst | all 10 kitted | 1 ha mean / worst | all 10 kitted |
+| --- | --- | --- | --- | --- | --- |
+| **S1** | **3 all-rounders (search + deliver), 4/4/4 kits** | **7:50 / 8:24** | **100 %** | **5:47 / 6:44** | **100 %** |
+| S4 | 3 all-rounders, search everything first, then deliver | 8:16 / 8:58 | 100 % | 5:41 / 6:22 | 93 % |
+| S6 | 3 all-rounders, each finishes its own lanes first | 8:41 / 9:10 | 100 % | 5:49 / 7:13 | 100 % |
+| S5 | 2 all-rounders + 1 delivery drone | 9:05 / 9:46 | 100 % | 5:45 / 6:54 | 90 % |
+| S3 | 1 scout + 2 delivery drones (6/6) | 9:42 / 10:16 | 95 % | 6:34 / 7:54 | 100 % |
+| S2 | 2 scouts + 1 delivery drone (12 kits) | 7:12 / 7:15 | 0 % (avg 6.5) | 7:07 / 7:08 | 0 % (avg 6.6) |
+
+**Recommendation: S1.** The drone that finds a person is usually the nearest one, so the kit goes down
+minutes earlier with no extra flying. A dedicated delivery drone waits idle, flies 55-75 % heavier on the
+battery with 10-12 kits, and every delivery dies with it (S2 runs out of battery with kits still on board).
+At 1 ha the split hardly matters (S4 is 6 s faster on average but missed someone in 2 of 30 layouts). S4
+locates everyone ~2.6x sooner: use it if the judges score geotag time separately. Every S1 run is inside
+the 15-min fast bonus.
+
+This rerun also found a deadlock in the new low-drone rule (a drone holding low for traffic above while
+that traffic hovered waiting for it): 5 of 30 dense 1 ha layouts stalled until the mission clock. Fixed
+(`executor._traffic_above`, `HOLD_LOW_MAX_S`) with a regression test (`tests/test_v2_low_hold.py`); the
+10 ha worst case dropped from 9:51 to 8:24 with it.
+
+Roles are now part of the brain: `Drone.role` = `both` (default) / `scout` / `deliver`,
+`config.DEFER_DELIVERY` = `False` / `True` / `"own"`, and real vertical-time costs
+(`DESCEND_TO_CONFIRM_S`, `DESCEND_TO_RELEASE_S`, `CLIMB_AFTER_DROP_S`, `LAND_S`, default 0 in the plain sim).
+
+## Field-test kit (`fieldtest/`)
+
+Five tools for the first test days, each printing the lines to paste into `config.py`
+(test-day order in `fieldtest/README.md`; blank CSVs in `fieldtest/templates/`):
+
+| Tool | Measures | Feeds |
+| --- | --- | --- |
+| `calibrate_camera` | HFOV/VFOV, distortion, cm/px at 40 m and 15 m | `CAM_HFOV_DEG` |
+| `flight_log` | battery drain %/s, cruise speed, each vertical leg, GPS/vibration health (.BIN or .tlog) | `DRAIN_BASE`, `SPEED`, `DESCEND_*`, `CLIMB_AFTER_DROP_S`, `LAND_S` |
+| `drop_score` | kit error, NIDAR points per kit, fitted drag coefficient and release scatter | `KIT_DRAG_CD`, `RELEASE_JITTER` |
+| `geotag_score` | geotag error vs surveyed markers, bias and its likely cause, r95 honesty | geolocation fixes |
+| `range_test` | packet loss and latency per 25 m (UDP echo or SiK RADIO_STATUS) | radio go / no-go |
+
+All five are tested on synthetic data with known answers (`tests/test_fieldtest.py`). `flight_log` was also
+run on our own 3-drone SITL logs; the numbers above in the strategy study come from it.
+`tools/strategy_study.py --from-log flight_log.json --with-drain` re-runs the study on real-drone numbers.
+
+## Camera in the loop (`tools/camera_loop.py`)
+
+The brain flies on real detector output: each drone renders its 2304 x 1296 camera frame over a generated
+flood field with real people photos (from held-out VisDrone frames, never trained on), runs YOLO on it, and
+turns the boxes into geotags. The 15 m confirm look is a second, multi-scale YOLO pass (one pass rescaled to
+the 2.25 cm/px training GSD). Result with the 4-epoch CPU model, S1, 1 ha: **6/10 people kitted, 0.40 m
+mean kit error, 0 kits wasted on false boxes, 187 s**. Of the 4 missed: 3 were never detected from 40 m, 1
+was seen from 40 m but missed on all three 15 m confirm looks (the brain kept the kit). Both are detector
+limits: the full Colab run, our own 40 m flights and our own 15 m confirm frames (`own_15m` in rakshak-ml's
+dataset recipe) are what fix them. This tests the chain end to end; it does not measure field accuracy
+(the ground is synthetic, the people are pasted photos).
+
+Detector on real drone footage (`rakshak_ml.demo`, 64 held-out VisDrone frames, 1,236 people, conf 0.25):
+stock YOLO26n 305 found / 45 false alarms; fine-tuned (4 CPU epochs, 25 % data) 510 found / 55 false alarms.
+
+Brain fixes found by these runs: two people a few metres apart are no longer merged into one kit (the confirm
+look picks the person without a kit beside them, kit points are frozen at release); a strong track gets a
+third confirm look before rejection; hover points at the field edge are pulled inside the geofence; the legacy
+separation nudge can no longer push a drone through the fence; only one drone may be low over the same spot;
+a drone with no kits goes home instead of waiting; residual wind drift is bounded (position loop); a track seen
+6+ times gets a third confirm look even if each box was weak.
+
+## Flood video test through our own stack (`tools/video_bench.py`)
+
+`tools/video_bench.py` runs a labelled video through exactly what flies: rakshak-ml's perception service
+(`rakshak_ml.runtime.service`, VideoFileSource at the deploy 3 frames/s, 640 px tiles, GSD rescale) sends
+schema-v1 UDP, the brain's `flight/perception_link.decode` receives it, and every frame is scored against
+the labels. On the flood test video (8 real FloodNet flood photos, 65 pasted people, 352 frames at 3 fps)
+our 4-epoch fine-tuned YOLO26n scores **32 % recall at 3.5 false alarms/ha (conf 0.10)**; 95 % of people on
+roofs, 51 % standing, 38 % in water, 0-6 % lying / swimming / under trees.
+The SeaDronesSee YOLOv8s through the same stack: **70 % recall (97 % swimmers, 86 % in water, 85 % lying)
+but 64 false alarms/ha at conf 0.10**; at conf 0.40 it is 45 % recall at 6.2 false alarms/ha. 4.0 s/frame on
+this CPU vs 1.3 s for YOLO26n (Pi + Hailo timing still to be measured).
+
+Pretrained rescue models found on GitHub, scored on the same video (offline scorer, 5 fps):
+
+| Model | AP | Recall at <= 3 FP/ha | People seen 3x | Swimming | Lying |
+| --- | --- | --- | --- | --- | --- |
+| Ours, YOLO26n 4 CPU epochs | 0.29 | 30 % | 35 % | 0 % | 0 % |
+| HERIDAL YOLOv8s (asanaaa/People_detection) | 0.36 | 40 % | 56 % | 27 % | 57 % |
+| SeaDronesSee YOLOv8s (anhtngc/SeaDronesSee_Object_Detection) | 0.50 | 40 % | 52 % | 31 % | 49 % |
+| All three merged (study only) | 0.58 | 52 % | 63 % | 44 % | 61 % |
+
+Neither repo has a licence, so the weights are for testing only; the plan is to train one YOLO26 on
+their datasets (HERIDAL, SeaDronesSee, UAV-SAR-human are already selectable in rakshak-ml's Colab notebook)
+plus our own flights, with `degrees: 180`. Brain fix from this: PerceptionLink now keeps only
+`config.PERSON_CLASSES` boxes, so a multi-class model can never turn a boat or buoy into a survivor.
 
 ## Task-allocation checklist (from *NIDAR_RescueSwarm_Task_Allocation_4_Members.pdf*)
 
@@ -77,8 +177,8 @@ The simulator compresses battery life (about 2.7 min) and has no 3D flight. That
 | Tiling, NMS, seam merge | IMPLEMENTED + tested | patch applied |
 | Tracking across frames | IMPLEMENTED (world-frame tracker) | Ultralytics BoT-SORT for image-level IDs is optional |
 | Pose at exposure, attitude, frames, covariance | IMPLEMENTED + tested | `camera.py`, `pose_buffer.py` |
-| Camera calibration, distortion, clock offset | ☐ | Needs the real camera (checkerboard + bench spin test) |
-| Geotag accuracy vs surveyed markers | ☐ | Joint acceptance test: 95th percentile ≤ 5 m at 40 m |
+| Camera calibration, distortion, clock offset | TOOL READY | `python -m fieldtest.calibrate_camera` (checkerboard photos or video → HFOV, distortion, cm/px; tested on synthetic views, FOV within 1°). Needs the real camera ☐; clock offset: fly the pattern both ways, `geotag_score` flags direction-dependent bias |
+| Geotag accuracy vs surveyed markers | TOOL READY | `python -m fieldtest.geotag_score markers.csv geotags.csv`: error, p95, bias with likely cause, r95 honesty, misses / false tags. Acceptance: p95 ≤ 5 m at 40 m ☐ |
 | Same / different / uncertain, Kalman fusion, evidence | IMPLEMENTED + tested | `registry.py` (+ v2 provenance) |
 
 ### Member 3: Communication and swarm intelligence
@@ -86,11 +186,11 @@ The simulator compresses battery life (about 2.7 min) and has no 3D flight. That
 | Task | Status | Evidence / next step |
 | --- | --- | --- |
 | Protocol: IDs, timestamps, sequence numbers, ACK, expiry, dedupe | IMPLEMENTED + tested | `brain/protocol.py` |
-| Radio hardware selection, link tests | ☐ | SiK/RFD900x multipoint, XBee DigiMesh, mLRS, or a team-owned local Wi-Fi / ESP-NOW mesh (the brief bans *public* Wi-Fi and external networks, not your own local link) |
+| Radio hardware selection, link tests | ☐ (range-test TOOL READY: `python -m fieldtest.range_test`, UDP echo or SiK RADIO_STATUS, loss and latency per 25 m) | SiK/RFD900x multipoint, XBee DigiMesh, mLRS, or a team-owned local Wi-Fi / ESP-NOW mesh (the brief bans *public* Wi-Fi and external networks, not your own local link) |
 | Heartbeat, peer loss, GCS-vs-peer link loss | SIM-VALIDATED | `mesh.py`, `failsafes.py` |
-| Partition autonomy, resync after reconnect | partial | Store-and-forward resync not yet written |
+| Partition autonomy, resync after reconnect | IMPLEMENTED + tested | `brain/resync.py`: per-drone ledger (tracks, claims, swept cells, releases), DIGEST/DELTA exchange on reconnect, deterministic merge (released beats earlier award beats lower id; delivered is sticky); `tests/test_v2_leases_resync.py`. Over the real radio ☐ |
 | Registry, roles, bidding, award | SIM-VALIDATED | `allocator.py`: 0 double deliveries |
-| Task lease, epoch | IMPLEMENTED | Status LEASED + protocol epochs; lease-expiry timer still to add |
+| Task lease, epoch | IMPLEMENTED + tested | Lease sized to the route (`LEASE_BASE_S` + travel + drops); renewed while the drone is over the survivor; on expiry the task returns to the auction and that drone may not re-bid for `LEASE_COOLDOWN_S`. comms_loss: 0 double deliveries |
 | Cell allocation, gap repair, ledger | SIM-VALIDATED | `coverage.py` (polygon, area-balanced) |
 | Traffic: CPA, right of way, pad reservation | SIM-VALIDATED | `traffic.py` |
 
@@ -101,7 +201,7 @@ The simulator compresses battery life (about 2.7 min) and has no 3D flight. That
 | Mission-file parser + validation + area + pad + ID | IMPLEMENTED + tested | `mission/mission_file.py` (6 formats) |
 | Geofence: convert, validate routes, breach log | IMPLEMENTED + tested | `mission/geometry.py`, `safety.py` |
 | FC fence integration | VALIDATED in SITL | accepted by 3 autopilots, 0 breaches |
-| Boundary on GCS map | partial | `geotags.geojson` / replay viewer; live GCS ☐ |
+| Boundary on GCS map | IMPLEMENTED | `gcs/server.py` draws the mission boundary live; field test ☐ |
 | Coverage planner, lanes, overlap, ledger | SIM-VALIDATED | `coverage.py` + `feasibility.py` |
 | Payload interface, inventory, events, outcomes | SIM-VALIDATED | `payload.py`, `executor.py` |
 | Mechanism feedback (kit-left-bay switch) | DESIGNED | `kit_left_bay` input exists; needs a microswitch on the magazine |
@@ -120,15 +220,15 @@ The simulator compresses battery life (about 2.7 min) and has no 3D flight. That
 | 5-min setup | `mission_file.load` + `fly.py --mission` ✔; timed rehearsal ☐ |
 | No manual replanning after start | ✔ by design (only ABORT / RECALL / Ctrl+C) |
 | No GSM / LTE / 5G / public Wi-Fi / internet / cloud | ✔ software (local links only); radio choice ☐ |
-| One GCS, one operator, live video display | **gap**: the brief *requires* one operator interface for all drones (separate GCSs are not permitted) incl. a live video feed. Today: fly.py console + QGC/Mission Planner multi-vehicle. Worth 50 pts and mandatory |
+| One GCS, one operator, live video display | IMPLEMENTED: `fly.py --gcs 8080` serves one web interface for every drone (map, fleet, geotags, ABORT/RECALL only) with each drone's live preview from rakshak-ml (UDP 14651); field test with real cameras ☐ |
 | 12 ft × 12 ft pad | SIM-VALIDATED (landing slots) |
 | Geofence, RTH, low battery, C2 loss, abort, recall | SIM-VALIDATED in the brain; FC-side ☐ |
-| 30-min max, fast bonus ≤ 15 min | feasibility: about 9.5 min estimate for 10 ha with 2 drones |
+| 30-min max, fast bonus ≤ 15 min | SIM-VALIDATED: 3 all-rounders finish 10 ha in 7:50 mean / 8:24 worst with SITL-measured climb, descent and landing times (20 layouts, `tools/strategy_study.py`); 2 drones about 9.5 min (feasibility). Re-run with real-drone logs ☐ |
 
 ## Open risks (in order)
 
-1. **No measured hardware numbers.** Mass, thrust, endurance and drop drift are estimates.
-2. **Detector not trained on our own data.** The COCO model finds 0 % of people under 16 px (rakshak-ml). At 40 m a person is about 20 px wide.
+1. **No measured hardware numbers.** Mass, thrust, endurance and drop drift are estimates. The field-test kit (`fieldtest/`, see its README for the test-day order) turns one test day into every missing `config.py` number: camera FOV, battery drain, vertical leg times, cruise speed, kit drag and release scatter, geotag bias, radio range.
+2. **Detector not trained yet.** On the flood test video our 4-epoch model finds 30 % of people (0 % lying, 0 % swimming); public rescue models reach 40-52 %. Full Colab training on VisDrone + HERIDAL + SeaDronesSee + KIOS + our own flights is the top ML task.
 3. **Delivery accuracy rests on the confirm-stage visual fix.** GPS alone (σ about 1–2 m) cannot reliably hit the 1 m ring. RTK or visual servoing over the person is needed.
 4. **Brain runs centralised in `fly.py`.** Per-drone execution over `protocol.py` and a serial mesh is the next step.
-5. **Single GCS interface with live video** is required by the brief (separate GCSs are not permitted) and is not built yet (also 50 points).
+5. **Single GCS interface with live video** is built (`gcs/server.py`) but has only run with simulated drones; it needs a field test with real camera previews over our own radio link.

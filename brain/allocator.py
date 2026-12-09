@@ -44,12 +44,58 @@ def _route_energy(drone, registry, world, extra=None):
     return (legs / config.SPEED) * world.drain_rate() + config.RESERVE
 
 
-def allocate(registry, drones, world, mesh=None, payload=None):
+def lease_seconds(drone, registry, track):
+    """How long `drone` may hold `track`: travel along its queue up to this
+    track (x LEASE_TRAVEL_FACTOR for traffic holds and wind) + LEASE_BASE_S."""
+    px, py, legs = drone.x, drone.y, 0.0
+    for tid in drone.queue:
+        q = registry.get(tid)
+        if q is None:
+            continue
+        legs += dist(px, py, q.x, q.y)
+        px, py = q.x, q.y
+        if q is track:
+            break
+    stops = max(0, drone.queue.index(track.id)) if track.id in drone.queue else 0
+    return (config.LEASE_BASE_S + config.LEASE_TRAVEL_FACTOR * legs / config.SPEED
+            + stops * config.LEASE_DROP_S / 2)
+
+
+def expire_leases(registry, drones, world, mesh=None):
+    """Return stalled tasks to the pool. A lease is renewed while its drone is
+    low over the survivor (DROP); otherwise it runs out and the survivor is
+    re-auctioned -- a drone stuck in a traffic hold or a failing GPS cannot
+    sit on a survivor for ever."""
+    for t in registry.tracks:
+        if t.assigned is None or t.delivered or t.lease_until is None:
+            continue
+        d = next((x for x in drones if x.id == t.assigned), None)
+        if d is not None and d.state == "DROP" and d.queue and d.queue[0] == t.id:
+            t.lease_until = max(t.lease_until, world.t + config.LEASE_DROP_S)
+            continue
+        if world.t <= t.lease_until:
+            continue
+        if d is not None and t.id in d.queue:
+            d.queue.remove(t.id)
+        t.lease_block[t.assigned] = world.t + config.LEASE_COOLDOWN_S
+        world._log("task", f"lease on {t.id} by {t.assigned} expired -- back to the auction")
+        if mesh is not None:
+            mesh.send(t.assigned, "ALL", "RELEASE", f"{t.id} lease expired")
+        t.assigned = None
+        t.lease_until = None
+        if t.status == "LEASED":
+            t.status = "CONFIRMED"
+
+
+def allocate(registry, drones, world, mesh=None, payload=None, coverage=None):
     """Run one auction round. With a mesh, every bid and award goes on the air.
 
     Hard feasibility gates come first (alive, no failsafe, queue room, a FREE
     kit in a HEALTHY bay, battery for the whole queue + this task + home);
     only drones that pass every gate are ranked by cost."""
+    if (config.DEFER_DELIVERY is True and coverage is not None
+            and coverage.fraction() < 0.999):
+        return                       # strategy: finish the whole search first
     pending = registry.pending_delivery()
     for t in sorted(pending, key=lambda tr: min(
             (dist(d.x, d.y, tr.x, tr.y) for d in drones
@@ -60,8 +106,15 @@ def allocate(registry, drones, world, mesh=None, payload=None):
                 continue
             if d.failsafe:                      # a drone in a failsafe won't take work
                 continue
+            if getattr(d, "role", "both") == "scout":
+                continue                          # search-only drone carries no kits
+            if (config.DEFER_DELIVERY == "own" and getattr(d, "role", "both") == "both"
+                    and d.route_i < len(d.route)):
+                continue                          # strategy: finish own lanes first
             if len(d.queue) >= config.QUEUE_MAX:
                 continue
+            if t.lease_block.get(d.id, -1.0) > world.t:
+                continue                          # its lease on this one just expired
             if d.kits <= len(d.queue):           # need a spare kit for this one
                 continue
             bay = payload.bays.get(d.id) if payload is not None else None
@@ -84,6 +137,7 @@ def allocate(registry, drones, world, mesh=None, payload=None):
         t.assigned = best.id
         t.status = "LEASED"
         _order_queue(best, registry)
+        t.lease_until = world.t + lease_seconds(best, registry, t)
         world._log("task", f"{best.id} queued {t.id} (queue {len(best.queue)})")
         if mesh is not None:
             mesh.send(best.id, "ALL", "AWARD",

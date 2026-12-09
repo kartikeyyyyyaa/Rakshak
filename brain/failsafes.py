@@ -16,6 +16,7 @@ deterministic rule with a visible response, and `trigger()` lets the
 """
 
 import config
+from brain.traffic import is_low
 from sim.world import dist
 
 CATALOG = [
@@ -87,14 +88,18 @@ class FailsafeMonitor:
         for i in range(len(alive)):
             for j in range(i + 1, len(alive)):
                 a, b = alive[i], alive[j]
+                if is_low(a) != is_low(b):
+                    continue        # one is low over a survivor: vertically separated
                 if dist(a.x, a.y, b.x, b.y) < config.SEPARATION_MIN:
                     # nudge the higher-id drone away from the other
                     lo, hi = (a, b) if a.id < b.id else (b, a)
                     ux = hi.x - lo.x or 0.1
                     uy = hi.y - lo.y or 0.1
                     n = (ux * ux + uy * uy) ** 0.5
-                    hi.x += (ux / n) * 1.5
-                    hi.y += (uy / n) * 1.5
+                    # never nudge a drone through the geofence
+                    m = config.GEOFENCE_MARGIN + 1.0
+                    hi.x = min(max(hi.x + (ux / n) * 1.5, m), config.WORLD_W - m)
+                    hi.y = min(max(hi.y + (uy / n) * 1.5, m), config.WORLD_H - m)
 
     def _mission_clock(self, world):
         if not self.recalled and world.t >= config.MISSION_SOFT_LIMIT:

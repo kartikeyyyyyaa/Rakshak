@@ -1,0 +1,368 @@
+[
+  {
+    "file": "00000001.BIN",
+    "flights": [
+      {
+        "takeoff_s": 42.4,
+        "land_s": 400.7,
+        "minutes": 5.97
+      }
+    ],
+    "airborne_s": 358.3,
+    "battery": {
+      "used_pct": 90,
+      "drain_pct_per_s": 0.2512,
+      "config_DRAIN_BASE": 0.62,
+      "endurance_min_to_20pct": 5.3,
+      "source": "RemPct",
+      "volt_min": 12.2
+    },
+    "phases": {
+      "climb": {
+        "share_pct": 17.8,
+        "mean_speed": 3.86,
+        "mean_current_a": 32.08
+      },
+      "transition": {
+        "share_pct": 2.5,
+        "mean_speed": 2.01,
+        "mean_current_a": 29.44
+      },
+      "cruise": {
+        "share_pct": 32.2,
+        "mean_speed": 8.61,
+        "mean_current_a": 30.89
+      },
+      "hover": {
+        "share_pct": 21.6,
+        "mean_speed": 0.05,
+        "mean_current_a": 28.82
+      },
+      "descend": {
+        "share_pct": 26.0,
+        "mean_speed": 0.1,
+        "mean_current_a": 27.64
+      }
+    },
+    "cruise_speed": {
+      "median": 9.86,
+      "p90": 10.01,
+      "config_SPEED": 15.0
+    },
+    "vertical": {
+      "climb_mps": 2.44,
+      "descent_mps": 1.49
+    },
+    "cruise_alt_m": 37.0,
+    "legs": {
+      "DESCEND_TO_CONFIRM_S": {
+        "from_m": 37.0,
+        "to_m": 15.0,
+        "config_now": 0.0,
+        "measured_s": 14.2,
+        "n": 2,
+        "from_rates_s": 14.8
+      },
+      "DESCEND_TO_RELEASE_S": {
+        "from_m": 15.0,
+        "to_m": 4.0,
+        "config_now": 0.0,
+        "measured_s": 6.8,
+        "n": 3,
+        "from_rates_s": 7.4
+      },
+      "CLIMB_AFTER_DROP_S": {
+        "from_m": 4.0,
+        "to_m": 37.0,
+        "config_now": 0.0,
+        "measured_s": 27.1,
+        "n": 2,
+        "from_rates_s": 13.5
+      },
+      "LAND_S": {
+        "from_m": 37.0,
+        "to_m": 0.3,
+        "config_now": 0.0,
+        "measured_s": 37.1,
+        "n": 1,
+        "from_rates_s": 24.6
+      }
+    },
+    "gps": {
+      "min_sats": 10,
+      "max_hdop": 1.21
+    },
+    "vibration": {
+      "max": 1.5,
+      "p95": 0.1,
+      "clips": 0
+    },
+    "modes": [
+      {
+        "t": 0.0,
+        "mode": 4
+      },
+      {
+        "t": 37.6,
+        "mode": 4
+      },
+      {
+        "t": 361.9,
+        "mode": 9
+      }
+    ],
+    "warnings": [],
+    "advice": [
+      "DRAIN_BASE = 0.251  # measured, RemPct (now 0.62)",
+      "DESCEND_TO_CONFIRM_S = 14.2  # measured (now 0.0)",
+      "DESCEND_TO_RELEASE_S = 6.8  # measured (now 0.0)",
+      "CLIMB_AFTER_DROP_S = 13.5  # from climb rate; measured 27.1 s includes the slow last metres flown while cruising (now 0.0)",
+      "LAND_S = 37.1  # measured (now 0.0)",
+      "SPEED = 9.86  # median cruise ground speed (now 15.0)"
+    ]
+  },
+  {
+    "file": "00000001.BIN",
+    "flights": [
+      {
+        "takeoff_s": 4.7,
+        "land_s": 379.4,
+        "minutes": 6.25
+      }
+    ],
+    "airborne_s": 374.7,
+    "battery": {
+      "used_pct": 94,
+      "drain_pct_per_s": 0.2509,
+      "config_DRAIN_BASE": 0.62,
+      "endurance_min_to_20pct": 5.3,
+      "source": "RemPct",
+      "volt_min": 12.19
+    },
+    "phases": {
+      "climb": {
+        "share_pct": 12.8,
+        "mean_speed": 2.69,
+        "mean_current_a": 31.52
+      },
+      "hover": {
+        "share_pct": 22.9,
+        "mean_speed": 0.05,
+        "mean_current_a": 28.76
+      },
+      "transition": {
+        "share_pct": 2.2,
+        "mean_speed": 2.09,
+        "mean_current_a": 29.77
+      },
+      "cruise": {
+        "share_pct": 41.0,
+        "mean_speed": 8.42,
+        "mean_current_a": 30.85
+      },
+      "descend": {
+        "share_pct": 21.1,
+        "mean_speed": 0.08,
+        "mean_current_a": 27.65
+      }
+    },
+    "cruise_speed": {
+      "median": 9.8,
+      "p90": 9.99,
+      "config_SPEED": 15.0
+    },
+    "vertical": {
+      "climb_mps": 2.49,
+      "descent_mps": 1.49
+    },
+    "cruise_alt_m": 40.0,
+    "legs": {
+      "DESCEND_TO_CONFIRM_S": {
+        "from_m": 40.0,
+        "to_m": 15.0,
+        "config_now": 0.0,
+        "measured_s": 16.2,
+        "n": 2,
+        "from_rates_s": 16.8
+      },
+      "DESCEND_TO_RELEASE_S": {
+        "from_m": 15.0,
+        "to_m": 4.0,
+        "config_now": 0.0,
+        "measured_s": 6.8,
+        "n": 2,
+        "from_rates_s": 7.4
+      },
+      "CLIMB_AFTER_DROP_S": {
+        "from_m": 4.0,
+        "to_m": 40.0,
+        "config_now": 0.0,
+        "measured_s": 25.0,
+        "n": 2,
+        "from_rates_s": 14.5
+      },
+      "LAND_S": {
+        "from_m": 40.0,
+        "to_m": 0.3,
+        "config_now": 0.0,
+        "measured_s": 39.1,
+        "n": 1,
+        "from_rates_s": 26.6
+      }
+    },
+    "gps": {
+      "min_sats": 10,
+      "max_hdop": 1.21
+    },
+    "vibration": {
+      "max": 1.4,
+      "p95": 0.1,
+      "clips": 0
+    },
+    "modes": [
+      {
+        "t": 0.0,
+        "mode": 4
+      },
+      {
+        "t": 0.0,
+        "mode": 4
+      },
+      {
+        "t": 338.7,
+        "mode": 9
+      }
+    ],
+    "warnings": [],
+    "advice": [
+      "DRAIN_BASE = 0.251  # measured, RemPct (now 0.62)",
+      "DESCEND_TO_CONFIRM_S = 16.2  # measured (now 0.0)",
+      "DESCEND_TO_RELEASE_S = 6.8  # measured (now 0.0)",
+      "CLIMB_AFTER_DROP_S = 14.5  # from climb rate; measured 25.0 s includes the slow last metres flown while cruising (now 0.0)",
+      "LAND_S = 39.1  # measured (now 0.0)",
+      "SPEED = 9.8  # median cruise ground speed (now 15.0)"
+    ]
+  },
+  {
+    "file": "00000001.BIN",
+    "flights": [
+      {
+        "takeoff_s": 4.7,
+        "land_s": 399.5,
+        "minutes": 6.58
+      }
+    ],
+    "airborne_s": 394.8,
+    "battery": {
+      "used_pct": 99,
+      "drain_pct_per_s": 0.2508,
+      "config_DRAIN_BASE": 0.62,
+      "endurance_min_to_20pct": 5.3,
+      "source": "RemPct",
+      "volt_min": 12.19
+    },
+    "phases": {
+      "climb": {
+        "share_pct": 26.1,
+        "mean_speed": 4.13,
+        "mean_current_a": 31.91
+      },
+      "transition": {
+        "share_pct": 2.3,
+        "mean_speed": 1.94,
+        "mean_current_a": 29.21
+      },
+      "descend": {
+        "share_pct": 37.0,
+        "mean_speed": 0.1,
+        "mean_current_a": 27.59
+      },
+      "hover": {
+        "share_pct": 8.3,
+        "mean_speed": 0.12,
+        "mean_current_a": 29.12
+      },
+      "cruise": {
+        "share_pct": 26.3,
+        "mean_speed": 8.22,
+        "mean_current_a": 30.92
+      }
+    },
+    "cruise_speed": {
+      "median": 9.27,
+      "p90": 10.03,
+      "config_SPEED": 15.0
+    },
+    "vertical": {
+      "climb_mps": 2.32,
+      "descent_mps": 1.49
+    },
+    "cruise_alt_m": 43.0,
+    "legs": {
+      "DESCEND_TO_CONFIRM_S": {
+        "from_m": 43.0,
+        "to_m": 15.0,
+        "config_now": 0.0,
+        "measured_s": 18.2,
+        "n": 4,
+        "from_rates_s": 18.8
+      },
+      "DESCEND_TO_RELEASE_S": {
+        "from_m": 15.0,
+        "to_m": 4.0,
+        "config_now": 0.0,
+        "measured_s": 6.8,
+        "n": 3,
+        "from_rates_s": 7.4
+      },
+      "CLIMB_AFTER_DROP_S": {
+        "from_m": 4.0,
+        "to_m": 43.0,
+        "config_now": 0.0,
+        "measured_s": 28.1,
+        "n": 2,
+        "from_rates_s": 16.8
+      },
+      "LAND_S": {
+        "from_m": 43.0,
+        "to_m": 0.3,
+        "config_now": 0.0,
+        "measured_s": 41.0,
+        "n": 1,
+        "from_rates_s": 28.7
+      }
+    },
+    "gps": {
+      "min_sats": 10,
+      "max_hdop": 1.21
+    },
+    "vibration": {
+      "max": 1.4,
+      "p95": 0.1,
+      "clips": 0
+    },
+    "modes": [
+      {
+        "t": 0.0,
+        "mode": 4
+      },
+      {
+        "t": 0.0,
+        "mode": 4
+      },
+      {
+        "t": 356.8,
+        "mode": 9
+      }
+    ],
+    "warnings": [],
+    "advice": [
+      "DRAIN_BASE = 0.251  # measured, RemPct (now 0.62)",
+      "DESCEND_TO_CONFIRM_S = 18.2  # measured (now 0.0)",
+      "DESCEND_TO_RELEASE_S = 6.8  # measured (now 0.0)",
+      "CLIMB_AFTER_DROP_S = 16.8  # from climb rate; measured 28.1 s includes the slow last metres flown while cruising (now 0.0)",
+      "LAND_S = 41.0  # measured (now 0.0)",
+      "SPEED = 9.27  # median cruise ground speed (now 15.0)"
+    ]
+  }
+]

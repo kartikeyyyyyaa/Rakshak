@@ -141,6 +141,9 @@ class PerceptionLink:
         out = []
         for d in msg.get("detections", []):
             self.stats["boxes"] += 1
+            if d.get("cls", 0) not in config.PERSON_CLASSES:
+                self.stats["other_class"] = self.stats.get("other_class", 0) + 1
+                continue                      # boat / buoy / car is not a survivor
             det = PixelDetection(cx=d["cx"], cy=d["cy"], w=d["w"], h=d["h"],
                                  conf=d["conf"], cls=d.get("cls", 0), tile=d.get("tile", -1))
             f = cam.project(det, pose)

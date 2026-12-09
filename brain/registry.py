@@ -62,6 +62,8 @@ class Track:
     rejected: bool = False    # confirm stage looked from low altitude: nobody there
     decoy_hits: int = 0       # sim only: fixes that ground truth knows were decoys
     attempts: int = 0         # kits released toward this track
+    lease_until: float = None # mission time the current lease expires
+    lease_block: dict = field(default_factory=dict)   # drone id -> no re-bid before t
 
     @property
     def sigma(self):

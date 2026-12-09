@@ -33,6 +33,28 @@ import config
 ACTIVE = ("SWEEP", "DELIVER", "DROP", "RTH")
 
 
+def is_low(d):
+    """Down at confirm/release height: in DROP, or not yet climbed back out of it
+    (a drone only climbs to cruise when nobody is passing overhead)."""
+    return d.state == "DROP" or getattr(d, "low", False)
+
+
+def update_low(drones):
+    """After each tick: DROP makes a drone low; it climbs back (low cleared) only
+    when no drone at cruise height is within SEP_PLAN horizontally."""
+    for d in drones:
+        if d.state == "DROP":
+            d.low = True
+        elif getattr(d, "low", False):
+            if not d.flying:
+                d.low = False
+                continue
+            busy = any(o is not d and o.flying and not is_low(o) and
+                       math.hypot(o.x - d.x, o.y - d.y) < config.SEP_PLAN for o in drones)
+            if not busy:
+                d.low = False
+
+
 def cpa(ax, ay, avx, avy, bx, by, bvx, bvy, horizon=config.CPA_HORIZON):
     """Closest point of approach. Returns (t_cpa, d_cpa) with t clamped to
     [0, horizon]."""
@@ -93,7 +115,7 @@ class TrafficManager:
         for i in range(len(flying)):
             for j in range(i + 1, len(flying)):
                 a, b = flying[i], flying[j]
-                if (a.state == "DROP") != (b.state == "DROP"):
+                if is_low(a) != is_low(b):
                     # one is down at the confirm/release height (<= CONFIRM_ALT), the
                     # other at cruise (~SCOUT_ALT): >= 20 m vertical separation
                     continue

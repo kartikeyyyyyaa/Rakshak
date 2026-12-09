@@ -25,10 +25,25 @@ python run.py                 # fly one mission (calm), print the log + result
 python run.py --all           # every scenario, one summary table
 python run.py --failsafe-test # fire each failsafe on cue
 python evaluate.py --seeds 25 # the scoreboard: mean metrics + NIDAR score over many seeds
-python -m unittest discover -v   # 98 tests, all layers + whole missions
+python -m unittest discover -v   # 129 tests, all layers + whole missions + field-test tools
 python feasibility.py --sweep    # can the fleet do 10 ha in 30 min? mass, energy, P(detect)
 python run.py dense --mission missions/sample_flood_zone.plan --report results/demo
 python fly.py --fake --gcs 8080 --realtime   # live single-operator GCS at http://localhost:8080
+python tools/strategy_study.py               # which 3-drone split is fastest (S1 all-rounders)
+```
+
+## Field test day
+
+`fieldtest/` turns a day at the test ground into the numbers `config.py` still estimates
+(camera FOV, battery drain, climb/descent/landing times, kit drag, geotag bias, radio range).
+Order of tests and what to bring: [fieldtest/README.md](fieldtest/README.md).
+
+```bash
+python -m fieldtest.calibrate_camera calib.mp4 --cols 9 --rows 6 --square-mm 25
+python -m fieldtest.flight_log 00000001.BIN --capacity-mah 5200
+python -m fieldtest.drop_score drops.csv
+python -m fieldtest.geotag_score markers.csv results/<mission>/geotags.csv
+python -m fieldtest.range_test echo            # ground;  `send --to ip:14700` on the drone
 ```
 
 ## Watch it

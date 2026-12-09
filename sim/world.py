@@ -59,6 +59,8 @@ class Drone:
     landing_cleared: bool = True          # traffic manager gave this drone the pad
     landed_at: Optional[Tuple[float, float]] = None
     alt_layer: float = 0.0                # cruise altitude offset (traffic layering)
+    role: str = "both"                    # both | scout | deliver
+    drain_mult: float = 1.0               # heavier drone (more kits) drains faster
     vx: float = 0.0                       # last commanded ground velocity (traffic CPA)
     vy: float = 0.0
 
@@ -129,14 +131,19 @@ class World:
         wx, wy = self.wind_ms()
         return (wx + self.rng.gauss(0, 0.4), wy + self.rng.gauss(0, 0.4))
 
-    def confirm_look(self, d: Drone, track):
+    def confirm_look(self, d: Drone, track, served=()):
         """Low-altitude confirm look over a track. Returns (present, (x, y)|None).
 
         Sim: a real person within the confirm footprint is seen with
         CONFIRM_PROB and located to CONFIRM_SIGMA; a decoy-only track is
-        rejected with DECOY_REJECT_PROB."""
+        rejected with DECOY_REJECT_PROB. `served` are kit points already on
+        the ground: at 15 m the camera sees every person in the frame and the
+        kit lying next to someone, so it locks onto the person WITHOUT a kit
+        (two people a few metres apart are two survivors, not one)."""
         best, bd = None, 9.0
         for s in self.survivors:
+            if any(dist(s.x, s.y, kx, ky) <= 2.5 for kx, ky in served):
+                continue
             dd = dist(d.x, d.y, s.x, s.y)
             if dd < bd:
                 bd, best = dd, s
@@ -192,13 +199,24 @@ class World:
         d.vx, d.vy = d.hx * step / dt, d.hy * step / dt
         d.x += d.hx * step
         d.y += d.hy * step
+        # residual wind drift: what the position controller has not cancelled
+        # yet. It builds with the wind and decays with time constant DRIFT_TAU
+        # (ArduPilot's position loop), so it never grows without bound when the
+        # drone flies a long leg with a crosswind.
         wx, wy = self.wind_vec()
-        d.x = _clamp(d.x + wx * dt * 6.0, 2.0, config.WORLD_W - 2.0)
-        d.y = _clamp(d.y + wy * dt * 6.0, 2.0, config.WORLD_H - 2.0)
+        ex, ey = getattr(d, "drift_e", (0.0, 0.0))
+        k = math.exp(-dt / DRIFT_TAU)
+        nx, ny = (ex + wx * dt * 6.0) * k, (ey + wy * dt * 6.0) * k
+        d.drift_e = (nx, ny)
+        d.x = _clamp(d.x + nx - ex, 2.0, config.WORLD_W - 2.0)
+        d.y = _clamp(d.y + ny - ey, 2.0, config.WORLD_H - 2.0)
         d.trail.append((d.x, d.y))
         if len(d.trail) > 60:
             d.trail.pop(0)
         return dm <= config.SPEED * dt + 0.4
+
+
+DRIFT_TAU = 3.0   # s; residual-drift decay of the position controller
 
 
 def _clamp(v, lo, hi):

@@ -38,13 +38,14 @@ MAX_RETRIES = 4
 RETRY_S = 0.3
 
 KINDS = ["HB", "SIGHT", "CONFIRM", "SYNC", "COV", "MERGE", "BID", "AWARD", "DROP",
-         "FS", "RTB", "LOST", "LEADER", "PLAN", "CMD", "LINK", "ACK", "TRAFFIC"]
+         "FS", "RTB", "LOST", "LEADER", "PLAN", "CMD", "LINK", "ACK", "TRAFFIC",
+         "DIGEST", "DELTA"]          # appended: partition resync (brain/resync.py)
 KIND_CODE = {k: i for i, k in enumerate(KINDS)}
 
 PRIORITY = {"CMD": 0, "FS": 0, "LOST": 1, "HB": 1, "TRAFFIC": 1, "ACK": 2, "AWARD": 2,
             "DROP": 2, "BID": 2, "LEADER": 2, "PLAN": 2, "CONFIRM": 3, "SIGHT": 3,
-            "MERGE": 3, "RTB": 3, "LINK": 4, "SYNC": 5, "COV": 5}
-NEEDS_ACK = {"AWARD", "DROP", "CMD", "LOST", "PLAN"}
+            "MERGE": 3, "RTB": 3, "LINK": 4, "SYNC": 5, "COV": 5, "DIGEST": 4, "DELTA": 4}
+NEEDS_ACK = {"AWARD", "DROP", "CMD", "LOST", "PLAN", "DELTA"}
 TTL_S = {"HB": 3.0, "TRAFFIC": 2.0, "BID": 2.0, "SYNC": 10.0, "COV": 10.0}
 DEFAULT_TTL_S = 20.0
 
