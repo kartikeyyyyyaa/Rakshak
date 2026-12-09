@@ -1,0 +1,36 @@
+# On-drone runtime settings for `python -m rakshak_ml.runtime.service`.
+# Values marked [AERO] are owned by the aerospace team (calibration and
+# integration); the defaults are placeholders until they are measured.
+
+detector:
+  weights: models/deploy/rakshak_person_hailo_model   # Hailo export DIRECTORY
+  train_gsd_cm: 2.25        # must equal configs/datasets.yaml target.gsd_cm
+  tile: 640
+  overlap: 0.2
+  nms_iou: 0.5
+  seam_ios: 0.6
+  thresholds: models/deploy/thresholds.json   # scout_conf / confirm_conf from evaluate
+
+camera:
+  width: 2304               # IMX708 2x2-binned full field of view, ~56 fps max
+  height: 1296
+  hfov_deg: 66.0            # [AERO] replace with calibrated value
+  fps: 3                    # frames processed per second
+  exposure_us: 1000         # <= 1 px motion blur at 15-20 m/s at 40 m
+  analogue_gain: null       # null = auto gain with fixed shutter
+  lens_position: 0.0        # dioptres; 0.0 = infinity, fixed (no AF hunting)
+
+flight:
+  confirm_below_m: 27.5     # --role auto: frames below this height are "confirm"
+  height_agl_m: 40.0        # [AERO] scout survey height; the service also
+                            # accepts live height updates (see HANDOFF.md)
+
+output:
+  udp_host: 127.0.0.1       # flight software on the same Pi
+  udp_port: 14650
+  log_dir: logs             # every message as JSON lines, for replay
+  save_frames_every: 10     # also save every Nth frame + every frame with a detection
+  save_dir: captures        # -> next round of training data
+  preview_udp_port: 14651   # low-res JPEG with boxes for the GCS video feed
+  preview_width: 480
+  preview_quality: 60

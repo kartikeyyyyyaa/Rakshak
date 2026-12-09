@@ -1,0 +1,762 @@
+diff --git a/PHASE1.md b/PHASE1.md
+index 94ad4e0..83e6092 100644
+--- a/PHASE1.md
++++ b/PHASE1.md
+@@ -18,9 +18,16 @@ camera frame ─▶ YoloDetector (tiled) ─▶ PixelDetection ─▶ CameraMode
+   frames into overlapping tiles (small targets survive), returns pixel boxes.
+   Ultralytics is imported lazily, so the Phase 0 sim still runs with it not
+   installed.
+-- **`detector/tiling.py`** — overlapping-tile slicing + pure-Python NMS merge.
+-- **`brain/camera.py`** — nadir pinhole projection: a pixel box + the drone's
+-  pose becomes a world coordinate with an uncertainty estimate.
++- **`detector/tiling.py`** — overlapping-tile slicing + pure-Python NMS merge,
++  with a cross-tile intersection-over-smaller rule so a person cut by a tile
++  edge is not counted twice.
++- **`brain/camera.py`** — pinhole projection with the full camera mount and
++  airframe attitude (roll, pitch, heading): a pixel box + the drone's pose at
++  exposure time becomes a world coordinate with a linearised 2x2 covariance.
++  Rays too close to the horizon are rejected.
++- **`flight/pose_buffer.py`** — timestamped pose history from MAVLink
++  ATTITUDE + position; `pose_at(t)` interpolates the pose at a frame's
++  exposure time and refuses to guess across telemetry gaps.
+ - **`detector/adapter.py`** — `RealPerception`, the drop-in replacement for
+   `MockDetector`; folds Fixes into the same registry.
+ 
+@@ -58,9 +65,18 @@ Then point step 2 (and the brain) at `runs/detect/sar/weights/best.pt`.
+ - [ ] **You:** get a dataset, run `train_detector.py`, drop `best.pt` in
+ - [ ] Next: feed real drone/video frames through `RealPerception` live
+ 
+-## Why FP16, not INT8
++## Deployment precision: INT8 on the Hailo
+ 
+-Keep the model in FP16. On small human targets, INT8 quantisation costs
+-~10-20% recall while FP16 is within a rounding error of full precision — and
+-your compute budget is tiny compared to your battery, so there is nothing to
+-save by quantising. Recall is the whole game in SAR.
++The scout's AI HAT+ (Hailo-8 / Hailo-8L) only runs compiled INT8 models, so
++FP16 is not an option on the drone. Plan for INT8 and measure its cost
++instead of assuming it:
++
++1. Export on a Linux x86_64 machine (the Hailo Dataflow Compiler does not
++   run on the Pi):
++   `yolo export model=best.pt format=hailo name=hailo8 imgsz=640 data=calib.yaml`
++   (`name=hailo8l` for the 13 TOPS board).
++2. Calibrate with 1,024+ tiles from OUR flights (same altitude, light and
++   terrain), not COCO -- out-of-domain calibration costs accuracy.
++3. Compare recall on the held-out flight before and after export. Gate:
++   no more than 3 points of recall lost. Quantisation shifts scores down
++   slightly, so re-pick the confidence threshold on the INT8 model.
+diff --git a/brain/camera.py b/brain/camera.py
+index 95d2f5d..5040651 100644
+--- a/brain/camera.py
++++ b/brain/camera.py
+@@ -1,15 +1,33 @@
+ """Camera model: a pixel detection -> a world coordinate with uncertainty.
+ 
+-Phase 1 gave the projection; Phase 2 gives it a real 2x2 covariance. A nadir
+-(straight-down) camera has a roughly isotropic ground error. Tilt the camera
+-off nadir and the error stretches along the look (range) direction because a
+-pixel there covers more ground -- so the covariance becomes an ellipse, not a
+-circle. The registry's fusion consumes that ellipse directly.
++A pixel defines a ray. We rotate that ray from the camera into the world using
++the camera's mount on the airframe and the airframe's attitude (roll, pitch,
++yaw) at the moment the frame was exposed, then intersect it with flat ground
++`alt` metres below the drone. Ignoring roll and pitch is not an option on a
++real aircraft: an unmodelled 10 deg bank at 50 m moves a fix ~8.8 m.
+ 
+-    ground_offset = (pixel_offset / focal_px) * alt        (nadir)
++Frames (all right-handed):
+ 
+-Assumptions: flat ground, square pixels, no lens distortion. Good for Phase
+-1-2; a DEM and full calibration come with real flight data.
++  camera  x = image right, y = image down, z = optical axis (out of the lens)
++  body    FRD: x forward, y right, z down (ArduPilot convention)
++  NED     x north, y east, z down
++  world   the brain's arena frame: x = EAST, y = SOUTH (see flight/geo.py)
++
++Mount: with tilt = 0 the camera looks straight down and the TOP of the image
++points toward the nose. `tilt` pitches the optical axis forward off nadir.
++
++`DronePose.yaw` is the compass heading (0 = north, +pi/2 = east), i.e.
++ArduPilot ATTITUDE.yaw. At yaw 0 image-right points east, matching the old
++convention, so callers keep working; what changed is that image-UP now maps
++north (the old code mirrored it south) and roll/pitch/tilt move the fix.
++
++Covariance is linearised: pixel noise, attitude noise and altitude noise are
++pushed through the projection by finite differences, plus isotropic GPS
++noise. The ellipse therefore stretches along the look direction on its own
++when the camera or the aircraft is tilted.
++
++Assumptions: flat ground, square pixels, no lens distortion. Calibrate the
++intrinsics and the mount angles before trusting fixes from real frames.
+ """
+ 
+ import math
+@@ -20,15 +38,59 @@ from brain.geolocation import Fix
+ 
+ @dataclass
+ class DronePose:
+-    x: float          # world position, metres
+-    y: float
+-    alt: float        # altitude above ground, metres
+-    yaw: float = 0.0  # radians, 0 = camera-right points world +x (east)
+-    tilt: float = 0.0 # radians off nadir (0 = straight down)
++    x: float          # world position, metres (east)
++    y: float          # world position, metres (south)
++    alt: float        # height above ground, metres
++    yaw: float = 0.0  # heading, radians, 0 = north, +pi/2 = east
++    tilt: float = 0.0 # camera mount pitch forward off nadir, radians
+     gps_sigma: float = 1.2   # drone position 1-sigma, metres
++    roll: float = 0.0        # airframe roll, radians, right wing down = +
++    pitch: float = 0.0       # airframe pitch, radians, nose up = +
++    att_sigma: float = math.radians(1.0)   # attitude 1-sigma per axis
++    alt_sigma: float = 1.0                 # height-above-ground 1-sigma, m
++
++
++def _matmul(a, b):
++    return [[sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)]
++            for i in range(3)]
++
++
++def _matvec(a, v):
++    return [sum(a[i][k] * v[k] for k in range(3)) for i in range(3)]
++
++
++def _body_to_ned(roll, pitch, yaw):
++    """ZYX Euler rotation (yaw, then pitch, then roll), body FRD -> NED."""
++    cr, sr = math.cos(roll), math.sin(roll)
++    cp, sp = math.cos(pitch), math.sin(pitch)
++    cy, sy = math.cos(yaw), math.sin(yaw)
++    return [
++        [cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr],
++        [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr],
++        [-sp,     cp * sr,                cp * cr],
++    ]
++
++
++def _cam_to_body(tilt):
++    """Camera -> body for a nadir mount pitched forward by `tilt`.
++
++    At tilt 0: cam x (right) = body y (right), cam y (down the image) =
++    body -x (toward the tail), cam z (optical axis) = body z (down).
++    Tilting forward rotates the optical axis toward +x (the nose).
++    """
++    ct, st = math.cos(tilt), math.sin(tilt)
++    # columns are the camera axes expressed in body coordinates
++    x_c = (0.0, 1.0, 0.0)
++    y_c = (-ct, 0.0, st)
++    z_c = (st, 0.0, ct)
++    return [[x_c[i], y_c[i], z_c[i]] for i in range(3)]
+ 
+ 
+ class CameraModel:
++    # rays flatter than this (deg below the horizon) are rejected: their
++    # ground intersection is too far away and too sensitive to attitude error
++    MIN_DEPRESSION_DEG = 20.0
++
+     def __init__(self, img_w, img_h, hfov_deg=66.0, pixel_sigma=2.0):
+         self.img_w = img_w
+         self.img_h = img_h
+@@ -38,29 +100,54 @@ class CameraModel:
+         self.fy = self.fx
+ 
+     def gsd(self, alt):
+-        """Ground sample distance, metres per pixel, at this altitude."""
++        """Ground sample distance at nadir, metres per pixel."""
+         return alt / self.fx
+ 
+-    def project(self, det, pose: DronePose) -> Fix:
+-        """PixelDetection + DronePose -> world Fix with 2x2 covariance."""
+-        du = det.cx - self.img_w / 2.0
+-        dv = det.cy - self.img_h / 2.0
+-        gx_cam = (du / self.fx) * pose.alt
+-        gy_cam = (-dv / self.fy) * pose.alt
+-        c, s = math.cos(pose.yaw), math.sin(pose.yaw)
+-        wx = pose.x + gx_cam * c - gy_cam * s
+-        wy = pose.y + gx_cam * s + gy_cam * c
+-
+-        # covariance: cross-range from pixel error; along-range stretched by tilt
++    def _ground(self, u, v, x, y, alt, roll, pitch, yaw, tilt):
++        """Pixel (u, v) -> (world_x, world_y), or None if the ray misses."""
++        ray_c = [(u - self.img_w / 2.0) / self.fx,
++                 (v - self.img_h / 2.0) / self.fy,
++                 1.0]
++        r = _matmul(_body_to_ned(roll, pitch, yaw), _cam_to_body(tilt))
++        n, e, d = _matvec(r, ray_c)
++        norm = math.sqrt(n * n + e * e + d * d)
++        if d / norm < math.sin(math.radians(self.MIN_DEPRESSION_DEG)):
++            return None
++        s = alt / d
++        return x + s * e, y - s * n          # world: x east, y south
++
++    def project(self, det, pose: DronePose):
++        """PixelDetection + DronePose -> world Fix with 2x2 covariance.
++
++        Returns None when the pixel's ray does not reach the ground at a
++        usable angle (near or above the horizon in a steep bank).
++        """
++        args = dict(u=det.cx, v=det.cy, x=pose.x, y=pose.y, alt=pose.alt,
++                    roll=pose.roll, pitch=pose.pitch, yaw=pose.yaw,
++                    tilt=pose.tilt)
++        centre = self._ground(**args)
++        if centre is None:
++            return None
++        wx, wy = centre
++
++        # linearised error propagation: one column per noise source
++        sources = [("u", self.pixel_sigma), ("v", self.pixel_sigma),
++                   ("roll", pose.att_sigma), ("pitch", pose.att_sigma),
++                   ("yaw", pose.att_sigma), ("alt", pose.alt_sigma)]
+         gps_var = pose.gps_sigma ** 2
+-        sigma_cross = self.pixel_sigma * self.gsd(pose.alt)
+-        cos_t = max(math.cos(pose.tilt), 0.2)
+-        sigma_along = sigma_cross / cos_t
+-        va = sigma_along ** 2 + gps_var     # along the look direction (= yaw)
+-        vc = sigma_cross ** 2 + gps_var     # cross
+-        phi = pose.yaw
+-        cp, sp = math.cos(phi), math.sin(phi)
+-        sxx = va * cp * cp + vc * sp * sp
+-        syy = va * sp * sp + vc * cp * cp
+-        sxy = (va - vc) * sp * cp
++        sxx, syy, sxy = gps_var, gps_var, 0.0
++        for name, sigma in sources:
++            if sigma <= 0:
++                continue
++            p, m = dict(args), dict(args)
++            p[name] += sigma
++            m[name] -= sigma
++            gp, gm = self._ground(**p), self._ground(**m)
++            if gp is None or gm is None:
++                return None        # too close to the horizon to trust
++            jx = (gp[0] - gm[0]) / 2.0      # d(world)/d(source) * sigma
++            jy = (gp[1] - gm[1]) / 2.0
++            sxx += jx * jx
++            syy += jy * jy
++            sxy += jx * jy
+         return Fix(wx, wy, sxx, syy, sxy, det.conf)
+diff --git a/detector/adapter.py b/detector/adapter.py
+index 6df9647..f650561 100644
+--- a/detector/adapter.py
++++ b/detector/adapter.py
+@@ -20,9 +20,15 @@ class RealPerception:
+         self.camera = camera
+ 
+     def fixes_from_frame(self, frame, pose: DronePose):
+-        """Run the detector on one frame and return world Fixes."""
+-        return [self.camera.project(d, pose)
+-                for d in self.detector.predict(frame)]
++        """Run the detector on one frame and return world Fixes.
++
++        `pose` must be the drone's pose at the frame's exposure time (see
++        flight/pose_buffer.py), including roll and pitch. Detections whose
++        ray never reaches the ground at a usable angle are dropped.
++        """
++        fixes = (self.camera.project(d, pose)
++                 for d in self.detector.predict(frame))
++        return [f for f in fixes if f is not None]
+ 
+     def observe_into(self, frame, pose: DronePose, registry):
+         """Detect, project, and fold the Fixes into a shared registry.
+diff --git a/detector/tiling.py b/detector/tiling.py
+index de22373..9d3f4fa 100644
+--- a/detector/tiling.py
++++ b/detector/tiling.py
+@@ -48,13 +48,46 @@ def _iou(a, b):
+     return inter / (area_a + area_b - inter)
+ 
+ 
+-def nms(dets, iou_thresh=0.5):
+-    """Greedy NMS over a list of PixelDetection. Highest confidence wins."""
++def _ios(a, b):
++    """Intersection over the SMALLER box's area."""
++    ix0, iy0 = max(a[0], b[0]), max(a[1], b[1])
++    ix1, iy1 = min(a[2], b[2]), min(a[3], b[3])
++    inter = max(0.0, ix1 - ix0) * max(0.0, iy1 - iy0)
++    if inter <= 0:
++        return 0.0
++    small = min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1]))
++    return inter / small if small > 0 else 0.0
++
++
++def _box(d):
++    return (d.cx - d.w / 2, d.cy - d.h / 2, d.cx + d.w / 2, d.cy + d.h / 2)
++
++
++def nms(dets, iou_thresh=0.5, seam_ios_thresh=0.6):
++    """Greedy NMS over a list of PixelDetection. Highest confidence wins.
++
++    Two boxes are the same person if their IoU >= iou_thresh, OR if they came
++    from DIFFERENT tiles and the smaller one lies mostly inside the larger
++    (intersection-over-smaller >= seam_ios_thresh). The second rule catches a
++    person cut by a tile edge: the truncated box has low IoU with the full
++    one but sits almost entirely inside it. Without it the duplicate reaches
++    the registry in the same frame, gets marked "distinct", and becomes a
++    phantom second survivor. The rule is limited to cross-tile pairs so two
++    real people overlapping inside one tile are left alone.
++    """
+     kept = []
+     for d in sorted(dets, key=lambda x: x.conf, reverse=True):
+-        box = (d.cx - d.w / 2, d.cy - d.h / 2, d.cx + d.w / 2, d.cy + d.h / 2)
+-        if all(_iou(box, (k.cx - k.w / 2, k.cy - k.h / 2,
+-                          k.cx + k.w / 2, k.cy + k.h / 2)) < iou_thresh
+-               for k in kept):
++        box = _box(d)
++        dup = False
++        for k in kept:
++            kb = _box(k)
++            if _iou(box, kb) >= iou_thresh:
++                dup = True
++            elif (d.tile >= 0 and k.tile >= 0 and d.tile != k.tile
++                  and _ios(box, kb) >= seam_ios_thresh):
++                dup = True
++            if dup:
++                break
++        if not dup:
+             kept.append(d)
+     return kept
+diff --git a/detector/yolo_detector.py b/detector/yolo_detector.py
+index 94cbf24..42bd9e4 100644
+--- a/detector/yolo_detector.py
++++ b/detector/yolo_detector.py
+@@ -32,6 +32,7 @@ class PixelDetection:
+     h: float
+     conf: float
+     cls: int = PERSON_CLASS
++    tile: int = -1   # index of the tile it came from; -1 = whole frame
+ 
+ 
+ class YoloDetector:
+@@ -62,8 +63,9 @@ class YoloDetector:
+         model = self._load()
+         h, w = frame.shape[:2]
+         out = []
+-        for (x0, y0, x1, y1) in (tiles(w, h, self.tile_size, self.overlap)
+-                                 if self.tile else [(0, 0, w, h)]):
++        crops = (tiles(w, h, self.tile_size, self.overlap)
++                 if self.tile else [(0, 0, w, h)])
++        for ti, (x0, y0, x1, y1) in enumerate(crops):
+             crop = frame[y0:y1, x0:x1]
+             res = model.predict(crop, imgsz=self.imgsz, conf=self.conf,
+                                 nms=False, verbose=False,
+@@ -76,6 +78,6 @@ class YoloDetector:
+                 out.append(PixelDetection(
+                     cx=x0 + (bx0 + bx1) / 2, cy=y0 + (by0 + by1) / 2,
+                     w=bx1 - bx0, h=by1 - by0, conf=float(b.conf.item()),
+-                    cls=cls))
++                    cls=cls, tile=ti if self.tile else -1))
+         # merge duplicates from overlapping tiles
+         return nms(out, iou_thresh=0.5) if self.tile else out
+diff --git a/flight/interface.py b/flight/interface.py
+index 8ed69b1..a90b296 100644
+--- a/flight/interface.py
++++ b/flight/interface.py
+@@ -18,6 +18,9 @@ class Telemetry:
+     armed: bool
+     mode: str             # e.g. GUIDED, RTL, LAND
+     landed: bool
++    roll: float = 0.0     # radians, right wing down = +
++    pitch: float = 0.0    # radians, nose up = +
++    yaw: float = 0.0      # radians, heading (0 = north)
+ 
+ 
+ class FlightController:
+@@ -45,6 +48,17 @@ class FlightController:
+     def telemetry(self, drone_id) -> Telemetry:
+         raise NotImplementedError
+ 
++    def pose_at(self, drone_id, t_frame, tilt=0.0):
++        """DronePose at a camera frame's exposure time, or None.
++
++        Default: the latest telemetry, assumed level. Controllers that see
++        attitude (MAVLink) override this with an interpolated pose.
++        """
++        from brain.camera import DronePose
++        t = self.telemetry(drone_id)
++        return DronePose(t.x, t.y, t.alt, yaw=t.yaw, tilt=tilt,
++                         roll=t.roll, pitch=t.pitch)
++
+     def poll(self):
+         """Pump incoming messages / advance time. Called once per tick."""
+         pass
+diff --git a/flight/mavlink_fc.py b/flight/mavlink_fc.py
+index 2f865b8..50d6efa 100644
+--- a/flight/mavlink_fc.py
++++ b/flight/mavlink_fc.py
+@@ -7,7 +7,8 @@ over your private radio link). Commands used:
+   goto ............ SET_POSITION_TARGET_GLOBAL_INT (relative altitude, position only)
+   rtl / land ...... flight modes RTL / LAND
+   payload ......... MAV_CMD_DO_SET_SERVO on the release servo channel
+-  telemetry ....... GLOBAL_POSITION_INT, SYS_STATUS, HEARTBEAT
++  telemetry ....... GLOBAL_POSITION_INT, SYS_STATUS, HEARTBEAT, ATTITUDE
++  camera pose ..... ATTITUDE + position into a PoseBuffer; pose_at() per frame
+ 
+ pymavlink is imported lazily, so nothing else in the project needs it.
+     pip install pymavlink
+@@ -20,18 +21,24 @@ flight/FLIGHT.md before any real flight.
+ import time
+ 
+ from flight.interface import FlightController, Telemetry
++from flight.pose_buffer import PoseBuffer, PoseSample
+ 
+ POSITION_ONLY = 0b110111111000   # ignore velocity, accel, yaw, yaw-rate
+ 
+ 
+ class MavlinkFlightController(FlightController):
+     def __init__(self, urls, frame, ids=None, servo=9, pwm_release=1900,
+-                 pwm_hold=1100, heartbeat_timeout=30):
++                 pwm_hold=1100, heartbeat_timeout=30, link_latency=0.0,
++                 pose_offset=0.0):
++        """link_latency: seconds from autopilot to companion, subtracted from
++        receipt time when stamping poses. pose_offset: bench-measured
++        camera-vs-pose clock offset (see flight/pose_buffer.py)."""
+         from pymavlink import mavutil          # lazy: only for real/SITL flights
+         self.mavutil = mavutil
+         self.frame = frame
+         self.servo, self.pwm_release, self.pwm_hold = servo, pwm_release, pwm_hold
+-        self.links, self.cache, self._rel = {}, {}, {}
++        self.links, self.cache, self._rel, self.poses = {}, {}, {}, {}
++        self.link_latency = link_latency
+         ids = ids or [f"D{i + 1}" for i in range(len(urls))]
+         for did, url in zip(ids, urls):
+             m = mavutil.mavlink_connection(url)
+@@ -42,7 +49,9 @@ class MavlinkFlightController(FlightController):
+                                            mavutil.mavlink.MAV_DATA_STREAM_ALL, 10, 1)
+             self.links[did] = m
+             self.cache[did] = dict(lat=None, lon=None, alt=0.0, battery=100.0,
+-                                   armed=False, mode="UNKNOWN")
++                                   armed=False, mode="UNKNOWN",
++                                   roll=0.0, pitch=0.0, yaw=0.0)
++            self.poses[did] = PoseBuffer(offset=pose_offset)
+             print(f"{did}: connected on {url} (sysid {m.target_system})")
+ 
+     # --- helpers -----------------------------------------------------
+@@ -95,7 +104,8 @@ class MavlinkFlightController(FlightController):
+         for did, m in self.links.items():
+             c = self.cache[did]
+             while True:
+-                msg = m.recv_match(type=["GLOBAL_POSITION_INT", "SYS_STATUS", "HEARTBEAT"],
++                msg = m.recv_match(type=["GLOBAL_POSITION_INT", "SYS_STATUS",
++                                         "HEARTBEAT", "ATTITUDE"],
+                                    blocking=False)
+                 if msg is None:
+                     break
+@@ -103,6 +113,14 @@ class MavlinkFlightController(FlightController):
+                 if t == "GLOBAL_POSITION_INT":
+                     c["lat"], c["lon"] = msg.lat / 1e7, msg.lon / 1e7
+                     c["alt"] = msg.relative_alt / 1000.0
++                elif t == "ATTITUDE":
++                    c["roll"], c["pitch"], c["yaw"] = msg.roll, msg.pitch, msg.yaw
++                    if c["lat"] is not None:
++                        x, y = self.frame.to_local(c["lat"], c["lon"])
++                        self.poses[did].add(PoseSample(
++                            t=time.monotonic() - self.link_latency, x=x, y=y,
++                            alt=c["alt"], roll=msg.roll, pitch=msg.pitch,
++                            yaw=msg.yaw))
+                 elif t == "SYS_STATUS" and msg.battery_remaining >= 0:
+                     c["battery"] = float(msg.battery_remaining)
+                 elif t == "HEARTBEAT" and msg.type != mav.MAV_TYPE_GCS:
+@@ -119,7 +137,13 @@ class MavlinkFlightController(FlightController):
+         else:
+             x, y = self.frame.to_local(c["lat"], c["lon"])
+         return Telemetry(x, y, c["alt"], c["battery"], c["armed"], c["mode"],
+-                         landed=(not c["armed"] and c["alt"] < 0.5))
++                         landed=(not c["armed"] and c["alt"] < 0.5),
++                         roll=c["roll"], pitch=c["pitch"], yaw=c["yaw"])
++
++    def pose_at(self, did, t_frame, tilt=0.0):
++        """Interpolated pose at exposure time t_frame (companion monotonic
++        seconds), or None if telemetry does not bracket the frame."""
++        return self.poses[did].pose_at(t_frame, tilt=tilt)
+ 
+     def close(self):
+         for m in self.links.values():
+diff --git a/flight/pose_buffer.py b/flight/pose_buffer.py
+new file mode 100644
+index 0000000..054154b
+--- /dev/null
++++ b/flight/pose_buffer.py
+@@ -0,0 +1,95 @@
++"""Pose history so each camera frame is projected with the pose it was taken at.
++
++The camera and the autopilot run on different clocks and at different rates.
++Projecting a frame with "the latest telemetry" mixes a pose from tens of
++milliseconds later: at 15 m/s and 20 deg/s of roll rate that is ~0.5 m of
++position and ~0.4 m of ground error at 50 m. So we keep a short history of
++timestamped poses and interpolate at the frame's exposure time.
++
++Timestamps are seconds on ONE clock, the companion computer's monotonic clock:
++  * poses: stamp each MAVLink message with time.monotonic() on receipt, minus
++    the measured link latency (or map ATTITUDE.time_boot_ms through
++    TIMESYNC for better accuracy);
++  * frames: libcamera's SensorTimestamp is CLOCK_BOOTTIME in nanoseconds;
++    convert it to the same clock and use the MIDDLE of the exposure.
++Measure the residual offset once on the bench (spin the camera past a known
++target) and pass it as `offset`.
++"""
++
++import bisect
++import math
++from dataclasses import dataclass
++
++from brain.camera import DronePose
++
++
++@dataclass
++class PoseSample:
++    t: float          # seconds, companion monotonic clock
++    x: float          # world metres east
++    y: float          # world metres south
++    alt: float        # height above ground, metres
++    roll: float       # radians
++    pitch: float      # radians
++    yaw: float        # radians, heading (0 = north)
++
++
++def _lerp_angle(a, b, f):
++    d = math.atan2(math.sin(b - a), math.cos(b - a))     # shortest way round
++    return a + f * d
++
++
++class PoseBuffer:
++    def __init__(self, horizon=3.0, max_gap=0.25, offset=0.0):
++        """
++        horizon  seconds of history kept
++        max_gap  refuse to interpolate across a telemetry gap longer than this
++        offset   seconds added to frame timestamps (bench-measured clock offset)
++        """
++        self.horizon = horizon
++        self.max_gap = max_gap
++        self.offset = offset
++        self._t = []
++        self._s = []
++
++    def add(self, sample: PoseSample):
++        if self._t and sample.t <= self._t[-1]:
++            return                      # out-of-order or duplicate: ignore
++        self._t.append(sample.t)
++        self._s.append(sample)
++        cut = bisect.bisect_left(self._t, sample.t - self.horizon)
++        if cut:
++            del self._t[:cut]
++            del self._s[:cut]
++
++    def pose_at(self, t_frame, tilt=0.0, gps_sigma=1.2):
++        """Interpolated DronePose at a frame's exposure time, or None.
++
++        None means the frame cannot be geolocated safely (no samples on both
++        sides of it, or a telemetry gap) -- drop the frame, don't guess.
++        """
++        t = t_frame + self.offset
++        i = bisect.bisect_left(self._t, t)
++        if i < len(self._t) and self._t[i] == t:
++            return self._to_pose(self._s[i], tilt, gps_sigma)
++        if i == 0 or i == len(self._t):
++            return None                 # frame outside the pose history
++        a, b = self._s[i - 1], self._s[i]
++        if b.t - a.t > self.max_gap:
++            return None
++        f = (t - a.t) / (b.t - a.t)
++        s = PoseSample(
++            t=t,
++            x=a.x + f * (b.x - a.x),
++            y=a.y + f * (b.y - a.y),
++            alt=a.alt + f * (b.alt - a.alt),
++            roll=_lerp_angle(a.roll, b.roll, f),
++            pitch=_lerp_angle(a.pitch, b.pitch, f),
++            yaw=_lerp_angle(a.yaw, b.yaw, f),
++        )
++        return self._to_pose(s, tilt, gps_sigma)
++
++    @staticmethod
++    def _to_pose(s, tilt, gps_sigma):
++        return DronePose(x=s.x, y=s.y, alt=s.alt, yaw=s.yaw, tilt=tilt,
++                         gps_sigma=gps_sigma, roll=s.roll, pitch=s.pitch)
+diff --git a/tests/test_perception_layers.py b/tests/test_perception_layers.py
+index fa72cb7..447e919 100644
+--- a/tests/test_perception_layers.py
++++ b/tests/test_perception_layers.py
+@@ -35,6 +35,31 @@ class TestTiling(unittest.TestCase):
+         self.assertIn(a, kept)
+         self.assertIn(c, kept)
+ 
++    def test_seam_truncated_box_is_merged_across_tiles(self):
++        # same person: full box in tile 0, a 7 px sliver cut by the seam in
++        # tile 1. IoU is only 0.35, so plain NMS kept both (a phantom survivor).
++        full = PixelDetection(600, 300, 20, 60, 0.8, tile=0)
++        sliver = PixelDetection(593.5, 300, 7, 60, 0.6, tile=1)
++        self.assertEqual(nms([full, sliver]), [full])
++
++    def test_overlapping_people_in_one_tile_are_kept(self):
++        # two real people, one box mostly inside the other, SAME tile:
++        # the seam rule must not fire
++        a = PixelDetection(600, 300, 20, 60, 0.8, tile=3)
++        b = PixelDetection(593.5, 300, 7, 60, 0.6, tile=3)
++        self.assertEqual(len(nms([a, b])), 2)
++
++    def test_seam_duplicate_no_longer_reaches_registry_as_two(self):
++        from brain.registry import SurvivorRegistry
++        cam = CameraModel(1920, 1080)
++        reg = SurvivorRegistry()
++        pose = DronePose(100, 100, 50)
++        for _ in range(4):
++            dets = nms([PixelDetection(600, 300, 20, 60, 0.8, tile=0),
++                        PixelDetection(593.5, 300, 7, 60, 0.6, tile=1)])
++            reg.update([cam.project(d, pose) for d in dets])
++        self.assertEqual(len(reg.tracks), 1)
++
+ 
+ class TestCamera(unittest.TestCase):
+     def setUp(self):
+@@ -57,12 +82,70 @@ class TestCamera(unittest.TestCase):
+         self.assertGreater(f90.y, 5)
+         self.assertAlmostEqual(f90.x, 0, places=6)
+ 
++    def test_image_top_points_along_the_heading(self):
++        # world y is SOUTH; heading 0 is north, so the top of the image must
++        # land at smaller y. (The old projection mirrored this to the south.)
++        top = PixelDetection(960, 100, 20, 20, 0.9)
++        north = self.cam.project(top, DronePose(100, 100, 50, yaw=0.0))
++        self.assertLess(north.y, 95)
++        self.assertAlmostEqual(north.x, 100, places=6)
++        east = self.cam.project(top, DronePose(100, 100, 50, yaw=math.pi / 2))
++        self.assertGreater(east.x, 105)
++        self.assertAlmostEqual(east.y, 100, places=6)
++
++    def test_roll_moves_the_fix_sideways(self):
++        # right wing down -> a belly camera looks left (west at heading 0)
++        centre = PixelDetection(960, 540, 20, 20, 0.9)
++        f = self.cam.project(centre, DronePose(0, 0, 50, yaw=0.0, roll=math.radians(10)))
++        self.assertAlmostEqual(f.x, -50 * math.tan(math.radians(10)), places=6)
++        self.assertAlmostEqual(f.y, 0, places=6)
++
++    def test_pitch_and_mount_tilt_move_the_fix_forward(self):
++        centre = PixelDetection(960, 540, 20, 20, 0.9)
++        expect = -50 * math.tan(math.radians(20))           # north = -y
++        nose_up = self.cam.project(centre, DronePose(0, 0, 50, pitch=math.radians(20)))
++        mount = self.cam.project(centre, DronePose(0, 0, 50, tilt=math.radians(20)))
++        self.assertAlmostEqual(nose_up.y, expect, places=6)
++        self.assertAlmostEqual(mount.y, expect, places=6)
++
++    def test_round_trip_under_combined_attitude(self):
++        # forward-project known ground points into the image through an
++        # independent pinhole model, then check project() recovers them
++        import random
++        from brain.camera import _body_to_ned, _cam_to_body, _matmul
++        rng = random.Random(7)
++        for _ in range(200):
++            roll, pitch = rng.uniform(-0.35, 0.35), rng.uniform(-0.25, 0.25)
++            yaw, tilt = rng.uniform(-math.pi, math.pi), rng.uniform(0, 0.4)
++            pose = DronePose(30.0, -20.0, 50.0, yaw=yaw, tilt=tilt,
++                             roll=roll, pitch=pitch)
++            r = _matmul(_body_to_ned(roll, pitch, yaw), _cam_to_body(tilt))
++            gx, gy = 30.0 + rng.uniform(-25, 25), -20.0 + rng.uniform(-25, 25)
++            ned = (-(gy - pose.y), gx - pose.x, pose.alt)     # world -> NED offset
++            cam = [sum(r[k][i] * ned[k] for k in range(3)) for i in range(3)]
++            if cam[2] <= 0:
++                continue
++            u = self.cam.img_w / 2 + self.cam.fx * cam[0] / cam[2]
++            v = self.cam.img_h / 2 + self.cam.fy * cam[1] / cam[2]
++            if not (0 <= u < self.cam.img_w and 0 <= v < self.cam.img_h):
++                continue
++            f = self.cam.project(PixelDetection(u, v, 10, 10, 0.9), pose)
++            if f is None:
++                continue
++            self.assertAlmostEqual(f.x, gx, places=6)
++            self.assertAlmostEqual(f.y, gy, places=6)
++
++    def test_ray_near_the_horizon_is_rejected(self):
++        centre = PixelDetection(960, 540, 20, 20, 0.9)
++        self.assertIsNone(self.cam.project(centre, DronePose(0, 0, 50, roll=math.radians(80))))
++
+     def test_tilt_stretches_error_along_the_look_direction(self):
+         det = PixelDetection(960, 540, 40, 50, 0.9)
+         nadir = self.cam.project(det, DronePose(0, 0, 50, yaw=0.0, tilt=0.0))
+         tilted = self.cam.project(det, DronePose(0, 0, 50, yaw=0.0, tilt=math.radians(40)))
+-        self.assertAlmostEqual(nadir.sxx, nadir.syy, places=9)
+-        self.assertGreater(tilted.sxx, tilted.syy)
++        self.assertAlmostEqual(nadir.sxx, nadir.syy, delta=0.05 * nadir.sxx)
++        # heading 0 looks north, i.e. along world y
++        self.assertGreater(tilted.syy, 1.5 * tilted.sxx)
+ 
+ 
+ class TestGeo(unittest.TestCase):
+diff --git a/tests/test_pose_buffer.py b/tests/test_pose_buffer.py
+new file mode 100644
+index 0000000..42c3dd7
+--- /dev/null
++++ b/tests/test_pose_buffer.py
+@@ -0,0 +1,58 @@
++"""Frame-time pose lookup: interpolation, heading wrap, and refusing to guess."""
++
++import math
++import unittest
++
++from flight.pose_buffer import PoseBuffer, PoseSample
++
++
++def _s(t, x=0.0, yaw=0.0, roll=0.0):
++    return PoseSample(t=t, x=x, y=0.0, alt=50.0, roll=roll, pitch=0.0, yaw=yaw)
++
++
++class TestPoseBuffer(unittest.TestCase):
++    def test_interpolates_position_and_attitude(self):
++        b = PoseBuffer()
++        b.add(_s(1.0, x=0.0, roll=0.0))
++        b.add(_s(1.1, x=1.5, roll=math.radians(10)))
++        p = b.pose_at(1.05)
++        self.assertAlmostEqual(p.x, 0.75, places=9)
++        self.assertAlmostEqual(p.roll, math.radians(5), places=9)
++
++    def test_heading_wraps_the_short_way(self):
++        b = PoseBuffer()
++        b.add(_s(0.0, yaw=math.radians(179)))
++        b.add(_s(0.1, yaw=math.radians(-179)))
++        p = b.pose_at(0.05)
++        self.assertAlmostEqual(abs(math.degrees(p.yaw)), 180, places=6)
++
++    def test_exact_sample_time(self):
++        b = PoseBuffer()
++        b.add(_s(2.0, x=7.0))
++        self.assertAlmostEqual(b.pose_at(2.0).x, 7.0)
++
++    def test_refuses_outside_history_or_across_gaps(self):
++        b = PoseBuffer(max_gap=0.25)
++        b.add(_s(1.0))
++        b.add(_s(2.0))                      # 1 s gap: telemetry dropped
++        self.assertIsNone(b.pose_at(0.5))   # before history
++        self.assertIsNone(b.pose_at(2.5))   # after history
++        self.assertIsNone(b.pose_at(1.5))   # inside the gap
++
++    def test_offset_and_horizon(self):
++        b = PoseBuffer(horizon=1.0, offset=0.1)
++        for i in range(30):
++            b.add(_s(i * 0.1, x=float(i)))
++        self.assertIsNone(b.pose_at(0.5))           # trimmed away
++        self.assertAlmostEqual(b.pose_at(2.65).x, 27.5, places=9)   # 2.75 s
++
++    def test_out_of_order_samples_ignored(self):
++        b = PoseBuffer()
++        b.add(_s(1.0, x=1.0))
++        b.add(_s(0.5, x=99.0))
++        b.add(_s(1.1, x=2.0))
++        self.assertAlmostEqual(b.pose_at(1.05).x, 1.5, places=9)
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/train/train_detector.py b/train/train_detector.py
+index 5e74348..3f40ff2 100644
+--- a/train/train_detector.py
++++ b/train/train_detector.py
+@@ -55,8 +55,9 @@ def main():
+         # --- schedule
+         cos_lr=True,
+         patience=30,
+-        # --- keep FP16, not INT8 (INT8 costs ~10-20% recall on small targets)
+-        half=True,
++        # Mixed precision (AMP) is on by default for training. The deployed
++        # model runs INT8 on the Hailo HAT -- see PHASE1.md "Deployment
++        # precision" for export and calibration.
+     )
+     metrics = model.val(data=args.data)
+     print("\nValidation summary:")

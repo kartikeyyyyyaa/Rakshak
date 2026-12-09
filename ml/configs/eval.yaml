@@ -1,0 +1,23 @@
+# Mission evaluation settings for `python -m rakshak_ml.evaluate`.
+
+conf_floor: 0.05            # detections kept for the threshold sweep
+
+# Scout threshold: highest recall whose false alarms per hectare searched
+# stay under this budget. False alarms are cheap at this stage -- the
+# registry needs repeated sightings and the delivery drone re-checks -- but
+# each one that survives costs a quad roughly a minute.
+fp_per_ha_budget: 3.0
+
+# Confirm threshold (delivery drone, before release): lowest threshold that
+# reaches this precision on held-out frames.
+confirm_precision: 0.95
+
+# Acceptance gates, judged at the scout threshold on the TEST flight.
+# These are team targets (the NIDAR brief sets no accuracy figures).
+gates:
+  recall_overall:  {min: 0.90}
+  recall_lying:    {min: 0.90}
+  recall_sitting:  {min: 0.85}
+  recall_standing: {min: 0.80}
+  recall_dummy:    {min: 0.90}
+  fp_per_ha:       {max: 3.0}

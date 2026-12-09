@@ -1,0 +1,27 @@
+{
+  "source": "data/built_visdrone_check/test_frames",
+  "frames": 64,
+  "labelled": true,
+  "models": [
+    {
+      "model": "off-the-shelf COCO model",
+      "conf": 0.4,
+      "people": 1236,
+      "found": 180,
+      "missed": 1056,
+      "false_alarms": 13,
+      "detections": 193,
+      "recall": 0.1456
+    },
+    {
+      "model": "after 3 CPU epochs (pipeline check)",
+      "conf": 0.4,
+      "people": 1236,
+      "found": 306,
+      "missed": 930,
+      "false_alarms": 33,
+      "detections": 339,
+      "recall": 0.2476
+    }
+  ]
+}

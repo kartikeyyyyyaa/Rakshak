@@ -1,0 +1,9 @@
+# Core (data prep, evaluation logic, runtime plumbing, tests)
+numpy>=1.24
+opencv-python-headless>=4.8
+pillow>=10.0
+pyyaml>=6.0
+# Training / export / real inference
+ultralytics>=8.4.0
+onnx>=1.16
+onnxruntime>=1.18

@@ -1,0 +1,112 @@
+# Dataset build recipe for `python -m rakshak_ml.data.prepare`.
+#
+# Every source is rescaled to the FLIGHT ground sample distance and cut into
+# the same 640 px tiles the drone uses. Give each source ONE of:
+#   gsd_cm: <cm per pixel of the source images>   (best: known altitude + camera)
+#   person_px: <typical length of a person in px> (when GSD is unknown)
+#   scale: auto                                   (median box size; rough)
+# Sources marked optional: true are skipped if their folder is missing, so the
+# build works with whatever data you have downloaded so far.
+
+target:
+  # Scout at 40 m, Camera Module 3 standard lens (66 deg HFOV), 2304x1296 mode:
+  #   GSD = 2 * 40 * tan(33 deg) / 2304 = 2.25 cm/px
+  # If the team changes altitude or sensor mode, change this and rebuild.
+  gsd_cm: 2.25
+  person_length_m: 1.7     # used with person_px / scale: auto
+  tile: 640
+  overlap: 0.2             # must match configs/deploy.yaml
+  scale_jitter: 0.15       # +/-15 % => tolerant of ~34-46 m flight height
+  max_upscale: 2.0         # never blow small images up more than this
+  min_visible: 0.4         # a person cut by a tile edge is a label if >=40 % inside
+  min_box_px: 4            # smaller people are masked out, not taught as background
+  empty_tile_ratio: 0.35   # share of tiles with nobody in them
+  calib_images: 1024       # INT8 calibration tiles (Hailo recommends >= 1024)
+  seed: 0
+
+split:
+  # Groups are "<source>/<folder>" -- see `group:` per source. Hold out whole
+  # flights, never single frames. List real group names once data exists
+  # (the dataset report prints them).
+  val_groups: []           # e.g. [own/site2_sess1]
+  test_groups: []          # e.g. [own/site3_sess1]  -- untouched until the final gate
+
+sources:
+  # ---- our own flights: THE most important data. Layout:
+  #      data/raw/own_40m/images/<site>_<session>/*.jpg + labels/<same>/*.txt
+  #      labels use the 5-class scheme in rakshak_ml/classes.py
+  - name: own_40m
+    path: data/raw/own_40m
+    format: yolo
+    classes: own
+    group: parent            # one group per <site>_<session> folder
+    gsd_cm: 2.25             # flown at 40 m in the 2304x1296 mode
+    calib: true              # use for INT8 calibration
+    optional: true
+  - name: own_15m             # quad confirm-stage frames, rescaled to 2.25 cm/px
+    path: data/raw/own_15m
+    format: yolo
+    classes: own
+    group: parent
+    gsd_cm: 0.84             # 15 m in the 2304x1296 mode
+    calib: true
+    optional: true
+
+  # ---- public data: volume and variety, never the test set
+  - name: sard               # IEEE DataPort, doi 10.21227/ahxm-k331 (VOC XML)
+    path: data/raw/sard
+    format: voc
+    classes: [person, human]
+    group: source
+    scale: auto
+    split: train
+    optional: true
+  - name: heridal            # Croatian/BiH wilderness SAR, high-res, VOC XML
+    path: data/raw/heridal
+    format: voc
+    classes: [person, human]
+    group: source
+    scale: auto
+    split: train
+    optional: true
+  - name: visdrone_train     # VisDrone2019-DET-train (Ultralytics GitHub mirror)
+    path: data/raw/visdrone/VisDrone2019-DET-train
+    format: visdrone
+    group: "regex:^(\\d{7})_"   # one group per video sequence
+    scale: auto
+    split: train
+    optional: true
+  - name: afo                # Aerial dataset of Floating Objects (Kaggle), people in water, YOLO + classes
+    path: data/raw/afo         # only the "human" class counts as a person
+    format: yolo
+    classes: match
+    reader_args: {names: {0: human, 1: wind_sup_board, 2: kayak, 3: boat, 4: buoy, 5: sailboat}}
+    group: parent
+    scale: auto
+    split: train
+    optional: true
+  - name: mobdrone           # MOBDrone: people overboard filmed from 10-60 m, COCO JSON
+    path: data/raw/mobdrone
+    format: coco
+    classes: [person]
+    group: source
+    scale: auto
+    split: train
+    optional: true
+  - name: floodnet_negatives # FloodNet flood scenes, NO people: images/ only -> hard negatives
+    path: data/raw/floodnet_negatives
+    format: yolo
+    classes: []
+    group: source
+    gsd_cm: 2.0              # DJI Mavic Pro at ~200 ft
+    split: train
+    optional: true
+  - name: tinyperson         # seaside tiny people, COCO JSON
+    path: data/raw/tinyperson
+    format: coco
+    classes: [person, sea_person, earth_person]
+    reader_args: {annotation_file: annotations/tiny_set_train.json, images_dir: train}
+    group: source
+    scale: auto
+    split: train
+    optional: true

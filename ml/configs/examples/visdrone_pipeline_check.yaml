@@ -1,0 +1,35 @@
+# Pipeline check on REAL drone imagery: VisDrone2019-DET-val (548 frames,
+# Ultralytics GitHub mirror). It verifies prepare -> train -> evaluate ->
+# export -> runtime end to end. It is NOT the mission dataset: VisDrone is
+# oblique, urban, mostly standing people, at an unknown GSD (taken as-is here).
+#
+#   mkdir -p data/raw/visdrone && cd data/raw/visdrone
+#   curl -LO https://github.com/ultralytics/assets/releases/download/v0.0.0/VisDrone2019-DET-val.zip
+#   unzip VisDrone2019-DET-val.zip && cd -
+#   python -m rakshak_ml.data.prepare --config configs/examples/visdrone_pipeline_check.yaml \
+#       --out data/built_visdrone_check
+
+target:
+  gsd_cm: 2.25
+  person_length_m: 1.7
+  tile: 640
+  overlap: 0.2
+  scale_jitter: 0.0
+  max_upscale: 2.0
+  min_visible: 0.4
+  min_box_px: 4
+  empty_tile_ratio: 0.2
+  calib_images: 256
+  seed: 0
+
+split:
+  val_groups: [visdrone_val/0000280, visdrone_val/0000356]
+  test_groups: [visdrone_val/0000276, visdrone_val/0000327, visdrone_val/0000330]
+
+sources:
+  - name: visdrone_val
+    path: data/raw/visdrone/VisDrone2019-DET-val
+    format: visdrone
+    group: "regex:^(\\d{7})_"
+    gsd_cm: 2.25          # unknown; used at native scale for this check
+    calib: true
