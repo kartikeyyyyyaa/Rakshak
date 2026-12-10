@@ -54,6 +54,8 @@ def main():
                     help="udp: take detections from rakshak-ml's service on each drone "
                          "(port 14650 + 10 * index)")
     ap.add_argument("--report", help="write geotags.csv / geojson / mission_report.json here")
+    ap.add_argument("--baud", type=int, default=57600,
+                    help="serial telemetry radios (SiK/RFD900 default 57600); ignored for tcp/udp")
     ap.add_argument("--gcs", type=int, metavar="PORT",
                     help="serve the single-operator GCS on this port (ABORT / RECALL only)")
     ap.add_argument("--survivors", type=int, default=6, help="--fake only")
@@ -92,7 +94,7 @@ def main():
             ap.error("--mavlink needs --mission, or --home-lat and --home-lon (surveyed pad)")
         else:
             frame = ArenaFrame.from_home(args.home_lat, args.home_lon)
-        fc = MavlinkFlightController(args.mavlink.split(","), frame)
+        fc = MavlinkFlightController(args.mavlink.split(","), frame, baud=args.baud)
         realtime = True
         if mission is not None:
             for did in fc.drone_ids():
@@ -125,6 +127,8 @@ def main():
             else:
                 links[did] = AgentLink(did, frame, inbox=lambda d=did: fc.tunnel_payloads(d),
                                        mission_clock=lambda: world.t)
+        # magazine microswitch count from each drone's agent (None if not fitted)
+        world.bay_count = lambda d: links[d.id].bay if d.id in links else None
         sensor = make_perceive(links)
         world.confirm = lambda d, t: links[d.id].confirm(t) if d.id in links else (True, None)
     swarm = Swarm(world, kill_events=parse_kills(args.kill), perceive=sensor)

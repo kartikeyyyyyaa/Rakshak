@@ -112,6 +112,11 @@ def check_drone(m, did, k, n, cells, cap, agent_udp=None, link="mavlink", listen
         ok = st["state"] == "ok" and (fps is None or fps >= 2.5)
         res["perception"] = (ok, f"{st['state']}, model {st['model'] or '?'}, "
                                  f"{st['frames']} frames" + (f", {fps:.1f} fps" if fps else ""))
+        # informational: a missing switch or video link does not block the flight
+        res["kit switch"] = (True, "no sensor fitted (jams found by the camera only)"
+                             if st.get("bay") is None else f"fitted, {st['bay']} kits counted out")
+        res["video"] = (True, "not forwarded (telemetry radio only: GCS shows no live video)"
+                        if not st.get("video") else f"{st['video']} frames sent to the GCS")
     if radio is not None:
         res["radio"] = (radio.rssi > 0, f"RSSI {radio.rssi}, remote {radio.remrssi}, "
                                         f"noise {radio.noise}, rx errors {radio.rxerrors}")
@@ -134,7 +139,8 @@ def _agent_msg(payload, did):
     if prev and now > prev["t"] and msg["frames"] >= prev["frames"]:
         fps = (msg["frames"] - prev["frames"]) / (now - prev["t"])
     _AGENT[did] = dict(state=msg["state"], model=msg["model"], frames=msg["frames"], t=now,
-                       fps=fps if fps is not None else (prev or {}).get("fps"))
+                       fps=fps if fps is not None else (prev or {}).get("fps"),
+                       bay=msg.get("bay"), video=msg.get("video"))
 
 
 def main(argv=None):
@@ -162,7 +168,7 @@ def main(argv=None):
         from mission.mission_file import load
         from flight.mavlink_fc import MavlinkFlightController
         mission = load(a.mission)
-        fc = MavlinkFlightController(urls, mission.frame, ids=ids)
+        fc = MavlinkFlightController(urls, mission.frame, ids=ids, baud=a.baud)
         for did in ids:
             print(f"{did}: fence upload {'OK' if fc.upload_fence(did, mission.boundary_ll) else 'FAILED'}")
         fc.close()

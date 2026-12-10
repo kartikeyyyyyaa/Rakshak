@@ -13,7 +13,10 @@ Layout (little-endian):
 
   header  17 B  "RX" ver kind drone role seq(u16) frame(u32) t_ms(u32) n
   fix     15 B  lat(i32 1e-7 deg) lon(i32) sxx syy sxy(float16, m^2) conf(u8/255)
-  status  13 B  state(u8) frames(u32) model(8 ascii)      [kind = STATUS, n = 0]
+  status  16 B  state(u8) frames(u32) model(8 ascii) bay(u8) video(u16)   [kind = STATUS]
+                bay   = kits counted out by the magazine microswitch (mod 255), 255 = no sensor
+                video = preview frames forwarded to the GCS (mod 65536)
+                (a 13-byte status from an older agent still decodes, without bay/video)
 
 7 fixes fit in one 128-byte TUNNEL payload; more are split across messages.
 """
@@ -32,7 +35,9 @@ TUNNEL_MAX = 128
 
 _H = struct.Struct("<2sBBBBHIIB")    # 17 bytes
 _F = struct.Struct("<iieeeB")        # 15 bytes
-_S = struct.Struct("<BI8s")          # 13 bytes
+_S = struct.Struct("<BI8s")          # 13 bytes (v1 agents)
+_S2 = struct.Struct("<BI8sBH")      # 16 bytes: + bay count, video frames forwarded
+NO_BAY = 255
 MAX_FIXES = (TUNNEL_MAX - _H.size) // _F.size     # 7
 
 
@@ -54,10 +59,11 @@ def encode_fixes(drone_idx, role, seq, frame, t_ms, fixes):
     return out
 
 
-def encode_status(drone_idx, seq, t_ms, state, frames, model):
+def encode_status(drone_idx, seq, t_ms, state, frames, model, bay=None, video=0):
     m = (model or "").split("@")[-1][:8].encode("ascii", "replace").ljust(8, b" ")
     return _H.pack(MAGIC, VERSION, STATUS, drone_idx, 0, seq & 0xFFFF, 0, t_ms & 0xFFFFFFFF, 0) + \
-        _S.pack(STATES.get(state, 0), frames & 0xFFFFFFFF, m)
+        _S2.pack(STATES.get(state, 0), frames & 0xFFFFFFFF, m,
+                 NO_BAY if bay is None else bay % NO_BAY, video & 0xFFFF)
 
 
 def decode(payload):
@@ -78,9 +84,14 @@ def decode(payload):
             fixes.append(dict(lat=la / 1e7, lon=lo / 1e7, sxx=a, syy=b, sxy=c, conf=cf / 255.0))
         msg.update(kind="fixes", role=ROLE_NAMES.get(role, "scout"), fixes=fixes)
     elif kind == STATUS:
-        st, frames, model = _S.unpack_from(payload, _H.size)
+        bay, video = NO_BAY, None
+        if len(payload) >= _H.size + _S2.size:
+            st, frames, model, bay, video = _S2.unpack_from(payload, _H.size)
+        else:
+            st, frames, model = _S.unpack_from(payload, _H.size)
         msg.update(kind="status", state=STATE_NAMES.get(st, "unknown"), frames=frames,
-                   model=model.decode("ascii", "replace").strip())
+                   model=model.decode("ascii", "replace").strip(),
+                   bay=None if bay == NO_BAY else bay, video=video)
     else:
         raise ValueError(f"unknown kind {kind}")
     return msg

@@ -13,7 +13,7 @@ WorkingDirectory=/home/pi/Rakshak
 EnvironmentFile=/etc/rakshak/agent.env
 ExecStart=/home/pi/Rakshak/.venv/bin/python -m flight.drone_agent --drone %i \
     --fc ${RAKSHAK_FC} --baud ${RAKSHAK_FC_BAUD} --to ${RAKSHAK_LINK} \
-    --pose-offset ${RAKSHAK_POSE_OFFSET}
+    --pose-offset ${RAKSHAK_POSE_OFFSET} $RAKSHAK_AGENT_EXTRA
 Restart=always
 RestartSec=2
 

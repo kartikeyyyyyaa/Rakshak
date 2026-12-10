@@ -42,6 +42,15 @@ python tools/fc_setup.py --connect COM5 --ids D1           # check one drone
 python tools/fc_setup.py --connect COM5 --ids D1 --write   # write + verify (props off)
 ```
 
+## Mission day
+
+One command: pre-flight GO/NO-GO for every drone, the operator types GO, the mission runs on its
+own and leaves geotags and the report in `runs/<date-time>/`. Checklist: [docs/MISSION_DAY.md](docs/MISSION_DAY.md).
+
+```bash
+python tools/mission_day.py --connect COM5,COM6,COM7 --mission missions/<organiser file>.plan --cells 4 --capacity 5200
+```
+
 ## Field test day
 
 `fieldtest/` turns a day at the test ground into the numbers `config.py` still estimates
@@ -173,14 +182,14 @@ ArduPilot SITL results are in `evidence/` and summarised in [SUBMISSION.md](SUBM
 | 4. Safety: brain failsafes + autopilot failsafes | done; autopilot side verified in SITL (`evidence/fc_failsafe_2026-12-09/`) |
 | 5. Evaluate across situations: scoreboard, strategy study, policy seam | done |
 | Swarm protocol: seq/ack/epoch/CRC, partition resync | done |
-| Flight layer: fake fleet, MAVLink/ArduPilot, fence upload, brain heartbeat | done; 2 full 3-drone SITL missions; real drones pending |
+| Flight layer: fake fleet, MAVLink/ArduPilot, fence upload, brain heartbeat | done; 3-drone SITL missions incl. one through the drone agents launched by `mission_day.py`; real drones pending |
 
 ## Known limits
 
 - The brain runs as one process for the whole fleet (`fly.py`). Per-drone processes over
   `brain/protocol.py` are designed for, but not the default yet.
 - Geolocation assumes flat ground. Lens distortion is measured by `fieldtest/calibrate_camera.py`
-  but not yet applied.
+  and applied on the drone (`flight.drone_agent --calib calib.json`).
 - Detector accuracy is the main open risk until the Colab-trained model and our own 40 m flights are
   in (flood test: 30 % recall with the quick 4-epoch model).
 - Kits are released from a hover. Hitting the 1 m ring depends on the 15 m visual confirm fix and

@@ -47,6 +47,8 @@ class AgentLink:
         self.state = "unknown"
         self.model = None
         self.confirm_dets = []
+        self.bay = None                   # kits counted out by the magazine switch (None = no sensor)
+        self.video_frames = None
         self._last_seq = None
         self.stats = dict(messages=0, fixes=0, bad=0, lost=0, frames_on_pi=0)
 
@@ -89,6 +91,8 @@ class AgentLink:
                 self.state = msg["state"]
                 self.model = msg["model"] or self.model
                 self.stats["frames_on_pi"] = msg["frames"]
+                self.bay = msg.get("bay")
+                self.video_frames = msg.get("video")
                 continue
             out = self._to_fixes(msg)
             if msg["role"] == "confirm":

@@ -1,4 +1,4 @@
-# RakshakX / NIDAR RescueSwarm — brain status (9 Dec 2026)
+# RakshakX / NIDAR RescueSwarm — brain status (10 Dec 2026)
 
 Status words follow the task-allocation document's definition of done:
 
@@ -10,14 +10,26 @@ Status words follow the task-allocation document's definition of done:
 Nothing below is VALIDATED on a real drone yet. Do not report a SIM-VALIDATED feature as flight-proven.
 
 ```bash
-python -m unittest discover          # 136 tests (calibration test needs opencv)
+python -m unittest discover          # 155 tests (calibration test needs opencv)
 python evaluate.py --seeds 20        # scoreboard incl. the NIDAR score (600 max)
 python feasibility.py --sweep        # mass / endurance / coverage / time budget
 python run.py dense --mission missions/sample_flood_zone.plan --report results/demo
 python fly.py --fake --mission missions/sample_flood_zone.plan
 ```
 
-## What changed in v2 (this commit)
+## What changed on 10 Dec (code complete; detector training is the last step)
+
+| Area | Change | Evidence |
+| --- | --- | --- |
+| Mission day | `tools/mission_day.py`: pre-flight GO/NO-GO → stop on NO-GO → operator types GO → `fly.py` → everything in `runs/<date-time>/`. Runbook: `docs/MISSION_DAY.md` | SITL: stopped on a real NO-GO, then GO and a full mission, `evidence/agent_mission_sitl_2026-12-10/` |
+| Radio baud | `fly.py --baud` (default 57600). Before, `fly.py` opened serial radios at pymavlink's 115200 and would not have connected to SiK/RFD900 | — |
+| Frames lost on the Pi | A frame stamped after the newest ATTITUDE sample now waits (≤ 0.5 s) for the pose that brackets it instead of being dropped | 3-drone SITL: frames without a pose 25 % → 0 % |
+| Kit-left-bay switch | `--bay-pin` on the agent counts magazine switch presses and reports them in the status message; the brain compares the count at VERIFY and treats "no kit left" as a jam (kit kept, task re-offered) | `tests/test_v3_bay_video.py` |
+| Live video over Wi-Fi | agent forwards rakshak-ml's preview JPEGs (newest only, ≤ 5 fps) to the GCS video port when the link is IP | same tests |
+| Lens distortion | `--calib` (output of `fieldtest.calibrate_camera`): Brown-Conrady undistortion before projection, K scaled to the flying resolution. Ignoring a k1 = −0.28 lens costs 0.5–3.9 m at 40 m near the image edge | `tests/test_v3_lens.py` |
+| SITL camera stand-in | streams (empty) frames on the pad like the real service, so pre-flight sees the detector before take-off | — |
+
+## What changed in v2
 
 | Area | Change | Why |
 | --- | --- | --- |
@@ -177,7 +189,7 @@ plus our own flights, with `degrees: 180`. Brain fix from this: PerceptionLink n
 | Tiling, NMS, seam merge | IMPLEMENTED + tested | patch applied |
 | Tracking across frames | IMPLEMENTED (world-frame tracker) | Ultralytics BoT-SORT for image-level IDs is optional |
 | Pose at exposure, attitude, frames, covariance | IMPLEMENTED + tested | `camera.py`, `pose_buffer.py` |
-| Camera calibration, distortion, clock offset | TOOL READY | `python -m fieldtest.calibrate_camera` (checkerboard photos or video → HFOV, distortion, cm/px; tested on synthetic views, FOV within 1°). Needs the real camera ☐; clock offset: fly the pattern both ways, `geotag_score` flags direction-dependent bias |
+| Camera calibration, distortion, clock offset | TOOL READY; distortion APPLIED (agent `--calib`) | `python -m fieldtest.calibrate_camera` (checkerboard photos or video → HFOV, distortion, cm/px; tested on synthetic views, FOV within 1°). Needs the real camera ☐; clock offset: fly the pattern both ways, `geotag_score` flags direction-dependent bias |
 | Geotag accuracy vs surveyed markers | TOOL READY | `python -m fieldtest.geotag_score markers.csv geotags.csv`: error, p95, bias with likely cause, r95 honesty, misses / false tags. Acceptance: p95 ≤ 5 m at 40 m ☐ |
 | Same / different / uncertain, Kalman fusion, evidence | IMPLEMENTED + tested | `registry.py` (+ v2 provenance) |
 
@@ -204,7 +216,7 @@ plus our own flights, with `degrees: 180`. Brain fix from this: PerceptionLink n
 | Boundary on GCS map | IMPLEMENTED | `gcs/server.py` draws the mission boundary live; field test ☐ |
 | Coverage planner, lanes, overlap, ledger | SIM-VALIDATED | `coverage.py` + `feasibility.py` |
 | Payload interface, inventory, events, outcomes | SIM-VALIDATED | `payload.py`, `executor.py` |
-| Mechanism feedback (kit-left-bay switch) | DESIGNED | `kit_left_bay` input exists; needs a microswitch on the magazine |
+| Mechanism feedback (kit-left-bay switch) | IMPLEMENTED + tested | agent `--bay-pin <GPIO>` counts presses, brain checks the count at VERIFY (no press = jam, kit kept, task re-offered). Microswitch on the magazine ☐ |
 | Mission report, logs, evidence | IMPLEMENTED | `brain/report.py` |
 
 ### Competition compliance (rulebook v2.2)
@@ -217,10 +229,10 @@ plus our own flights, with `degrees: 180`. Brain fix from this: PerceptionLink n
 | 200 g, 20 × 10 × 5 cm kit | drop model uses it; physical magazine ☐ |
 | Fleet AUW ≤ 25 kg | calculator ✔, measured ☐ |
 | Custom airframe | ☐ hardware |
-| 5-min setup | `mission_file.load` + `fly.py --mission` ✔; `tools/preflight.py` GO/NO-GO per drone (SITL: GO) ✔; timed rehearsal ☐ |
+| 5-min setup | `tools/mission_day.py`: one command, pre-flight GO/NO-GO then launch on the operator's GO (SITL ✔, `docs/MISSION_DAY.md`); timed rehearsal ☐ |
 | No manual replanning after start | ✔ by design (only ABORT / RECALL / Ctrl+C) |
 | No GSM / LTE / 5G / public Wi-Fi / internet / cloud | ✔ software (local links only); radio choice ☐ |
-| One GCS, one operator, live video display | IMPLEMENTED: `fly.py --gcs 8080` serves one web interface for every drone (map, fleet, geotags, ABORT/RECALL only) with each drone's live preview from rakshak-ml (UDP 14651); field test with real cameras ☐ |
+| One GCS, one operator, live video display | IMPLEMENTED: `fly.py --gcs 8080` serves one web interface for every drone (map, fleet, geotags, ABORT/RECALL only) with each drone's live preview (UDP 14651, forwarded by the drone agent over an IP link; a telemetry-only radio cannot carry video); field test with real cameras ☐ |
 | 12 ft × 12 ft pad | SIM-VALIDATED (landing slots) |
 | Geofence, RTH, low battery, C2 loss, abort, recall | SIM-VALIDATED in the brain + SITL-VALIDATED on the autopilot (`evidence/fc_failsafe_2026-12-09/`) |
 | 30-min max, fast bonus ≤ 15 min | SIM-VALIDATED: 3 all-rounders finish 10 ha in 7:50 mean / 8:24 worst with SITL-measured climb, descent and landing times (20 layouts, `tools/strategy_study.py`); 2 drones about 9.5 min (feasibility). Re-run with real-drone logs ☐ |

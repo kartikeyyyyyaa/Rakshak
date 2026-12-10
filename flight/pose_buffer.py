@@ -62,6 +62,10 @@ class PoseBuffer:
             del self._t[:cut]
             del self._s[:cut]
 
+    def newest(self):
+        """Time of the latest pose sample (None if empty)."""
+        return self._t[-1] if self._t else None
+
     def pose_at(self, t_frame, tilt=0.0, gps_sigma=1.2):
         """Interpolated DronePose at a frame's exposure time, or None.
 

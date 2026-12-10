@@ -103,7 +103,7 @@ def on_page(c, doc):
     c.saveState()
     c.setFont("Body", 8.5)
     c.setFillColor(INK2)
-    c.drawString(MARGIN, 10 * mm, "RakshakX · NIDAR RescueSwarm · drone brain: before vs after · 9 Dec 2026")
+    c.drawString(MARGIN, 10 * mm, "RakshakX · NIDAR RescueSwarm · drone brain: before vs after · 10 Dec 2026")
     c.drawRightString(W_PAGE - MARGIN, 10 * mm, f"{doc.page}")
     c.setStrokeColor(RULE)
     c.line(MARGIN, 13 * mm, W_PAGE - MARGIN, 13 * mm)
@@ -126,7 +126,7 @@ def build(out):
 
     doc = BaseDocTemplate(out, pagesize=A4, leftMargin=MARGIN, rightMargin=MARGIN, topMargin=17 * mm,
                           bottomMargin=19 * mm, title="RakshakX drone brain: before vs after development",
-                          author="RakshakX team", subject="NIDAR RescueSwarm progress report, 9 Dec 2026")
+                          author="RakshakX team", subject="NIDAR RescueSwarm progress report, 10 Dec 2026")
     frame = Frame(MARGIN, 19 * mm, CONTENT_W, H_PAGE - 36 * mm, id="f", leftPadding=0, rightPadding=0,
                   topPadding=0, bottomPadding=0)
     doc.addPageTemplates([PageTemplate("cover", [frame], onPage=on_cover),
@@ -138,10 +138,11 @@ def build(out):
           P("Drone brain: before vs after", "title"),
           P("What changed since the first Rakshak commit, what was added, why the detector needs more "
             "training data, where we stand, and the remaining work by category", "sub"),
-          P("9 December 2026 · two days before the drone-brain code submission (11 Dec)", "small"),
+          P("10 December 2026 · the day before the drone-brain code submission (11 Dec)", "small"),
           Spacer(1, 8 * mm)]
-    S.append(kpis([("3,093 → 8,860", "lines of Python (non-blank)"), ("37 → 129", "automated tests, all passing"),
-                   ("11 → 20", "brain modules"), ("28 / 47", "checklist items validated in tests, sim or SITL")]))
+    S.append(kpis([("3,093 → 10,685", "lines of Python (non-blank)"), ("37 → 155", "automated tests, all passing"),
+                   ("11 → 20", "brain modules"),
+                   (f"{sc['counts'].get('Validated', 0)} / {sc['total']}", "checklist items validated in tests, sim or SITL")]))
     S += [Spacer(1, 7 * mm), P("Summary", "h1")]
     S += bullets([
         "<b>Before</b> (commit 0109e63, the first Rakshak push): a working swarm brain in a simple simulator: "
@@ -160,8 +161,13 @@ def build(out):
         "model finds 30 % of people. Public rescue models trained on other datasets find 40 % each and "
         "52 % combined, and each is strong exactly where its training data was. That is the case for "
         "training one YOLO26 on several datasets plus our own flights.",
-        "<b>Remaining work</b> is mostly outside the brain code: detector training, hardware, calibration and "
-        "field tests. The brain-side items left before submission are small (section 7).",
+        "<b>On the drone and on mission day</b> (10 Dec): detection and geolocation now run on each drone's Pi, "
+        "so only GPS fixes cross the telemetry radio; the kit-left-bay switch, lens-distortion correction and "
+        "live video forwarding are in; one command (<font name='Mono' size='8.5'>tools/mission_day.py</font>) "
+        "runs the pre-flight GO/NO-GO and launches on the operator's GO. In SITL it refused a NO-GO, then flew "
+        "3 autopilots through the drone agents: 8 of 8 people kitted, no camera frame lost.",
+        "<b>Remaining work</b> is outside the brain code: detector training (the last software step), "
+        "hardware, calibration and field tests (section 7).",
     ])
     S += [NextPageTemplate("body"), PageBreak()]
 
@@ -170,13 +176,13 @@ def build(out):
     S.append(P("Both versions measured the same way: Python files outside results, traces and evidence; lines "
                "counted without blanks or comments; tests counted as <font name='Mono' size='8.5'>test_*</font> methods."))
     S.append(table([
-        ["", "Before (0109e63)", "After (v2 + 9 Dec)", "Change"],
-        ["Python files", "41", "78", "+37"],
-        ["Lines of Python", "3,093", "8,860", "×2.9"],
-        ["Automated tests", "37", "129", "+92 (all pass)"],
+        ["", "Before (0109e63)", "After (10 Dec)", "Change"],
+        ["Python files", "41", "91", "+50"],
+        ["Lines of Python", "3,093", "10,685", "×3.5"],
+        ["Automated tests", "37", "155", "+118 (all pass)"],
         ["Brain modules (brain/)", "11", "20", "+9 new"],
-        ["Folders", "brain, detector, flight, sim, tests, train", "+ mission, gcs, tools, hardware, missions, evidence",
-         "+6"],
+        ["Folders", "brain, detector, flight, sim, tests, train",
+         "+ mission, gcs, tools, fieldtest, hardware, deploy, missions, evidence", "+8"],
         ["Outside dependencies for the brain", "none (standard library)", "none (standard library)", "unchanged"],
     ], [42 * mm, 46 * mm, 58 * mm, CONTENT_W - 146 * mm], bold_first=True))
     S.append(P("Module by module", "h2"))
@@ -210,7 +216,12 @@ def build(out):
          "<b>gcs/</b>: one web interface for all drones: map, fleet, geotags, live camera preview, "
          "ABORT/RECALL only"],
         ["Autopilot", "Basic MAVLink adapter (GUIDED goto, RTL, servo)",
-         "Takeoff retry/timeouts, wind estimate, parameter set, fence upload; flown in ArduPilot SITL"],
+         "Takeoff retry/timeouts, wind estimate, fence upload, brain heartbeat (autopilot RTLs if the brain "
+         "goes quiet), checked parameter set per drone (fc_setup); flown in ArduPilot SITL"],
+        ["On the drone", "Nothing", "Drone agent on the Pi: pose at exposure, lens undistortion, projection, "
+         "compact GPS fixes tunnelled through the autopilot; kit-left-bay switch; video forwarding; systemd autostart"],
+        ["Mission day", "Manual", "mission_day.py: pre-flight GO/NO-GO for every drone, operator GO, autonomous "
+         "mission, all logs and the judges' files in one folder"],
         ["Reports", "None", "geotags.csv / .geojson and mission_report.json after every run"],
         ["Test tools", "evaluate.py",
          "+ strategy_study, camera_loop (brain on live YOLO frames), video_bench (video through the real "
@@ -365,7 +376,8 @@ def build(out):
     S += fig("/home/claude/report/fig/status.png")
     S.append(table([
         ["Area", "State"],
-        ["Brain software (planning, swarm, delivery, safety, traffic)", "Feature-complete for submission; 129 tests; validated in sim and SITL"],
+        ["Brain software (planning, swarm, delivery, safety, traffic)", "Code complete for submission; 155 tests; validated in sim and SITL"],
+        ["On-drone agent and mission-day launch", "Validated in SITL with 3 autopilots; Pi hardware run pending"],
         ["Mission input, geofence, ground station", "Built; fence validated in SITL; ground station run with simulated drones only"],
         ["Perception pipeline (camera model, tiling, UDP link)", "Built and tested end to end with a video"],
         ["Detector model", "Pipeline ready, model not trained: 30 % recall on the flood test"],
@@ -387,7 +399,7 @@ def build(out):
         return KeepTogether([P(title, "h2"), table([["Task", "Priority", "Done when"]] + rows,
                                                    [86 * mm, 16 * mm, CONTENT_W - 102 * mm])])
     S.append(cat("A. Brain software", [
-        ["Push the v3 commit to main (lease expiry, partition resync, separation fix, field-test kit: all done and tested)", "P0", "main matches this report, 129 tests green"],
+        ["Push the 10 Dec commit to main (drone agent, bay switch, lens model, video, mission_day.py)", "P0", "main matches this report, 155 tests green"],
         ["Run the brain per drone over protocol.py (today one process for all)", "P2", "3 processes, serial link, same score"],
     ]))
     S.append(cat("B. Detector / ML", [
@@ -400,15 +412,15 @@ def build(out):
     S.append(cat("C. Hardware and integration", [
         ["Airframe, propulsion, battery; fill hardware/fleet.json with measured masses", "P1", "feasibility.py passes on real numbers"],
         ["Compass / accel / radio calibration; FC failsafe parameters (BATT_FS, FS_GCS)", "P1", "bench check on each drone"],
-        ["Camera calibration (distortion, clock offset)", "P1", "checkerboard + spin test, values in deploy.yaml"],
+        ["Camera calibration (distortion, clock offset)", "P1", "checkerboard + spin test; calib.json passed to the agent (--calib)"],
         ["Radio link choice and range test (own local link only)", "P1", "link holds at field range, 3 drones + GCS"],
-        ["Kit magazine with kit-left-bay microswitch", "P1", "release verified by switch, 20/20 bench drops"],
+        ["Kit magazine with kit-left-bay microswitch (software done: agent --bay-pin)", "P1", "release verified by switch, 20/20 bench drops"],
     ]))
     S.append(cat("D. Field validation", [
         ["Geotag accuracy vs surveyed markers at 40 m", "P1", "95th percentile ≤ 5 m"],
         ["Drop accuracy with the real kit and wind", "P1", "most kits within 1 m"],
         ["Ground station with live camera previews over our radio", "P1", "one operator sees all drones and video"],
-        ["Timed 5-minute setup rehearsal; full 3-drone mission", "P2", "≤ 5 min setup, mission under 15 min"],
+        ["Timed 5-minute setup rehearsal with mission_day.py; full 3-drone mission", "P2", "≤ 5 min setup, mission under 15 min"],
     ]))
     S.append(cat("E. Competition paperwork", [
         ["Compliance sheet against rulebook v2.2 (mass, comms, GCS, geofence)", "P2", "every rule mapped to evidence"],
@@ -428,7 +440,7 @@ def build(out):
     ])
     S.append(P("9  How to reproduce every number here", "h1"))
     S.append(Preformatted(
-        "python3 -m unittest discover                  # 129 tests\n"
+        "python3 -m unittest discover                  # 155 tests\n"
         "python3 evaluate.py --seeds 20                 # scoreboard (section 2)\n"
         "python3 tools/strategy_study.py \\\n"
         "    --from-log evidence/flight_log_sitl_2026-12-09/flight_log.json   # section 4\n"

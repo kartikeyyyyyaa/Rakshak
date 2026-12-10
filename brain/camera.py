@@ -86,18 +86,67 @@ def _cam_to_body(tilt):
     return [[x_c[i], y_c[i], z_c[i]] for i in range(3)]
 
 
+def load_calibration(path):
+    """camera_calib.json from fieldtest/calibrate_camera.py -> dict(K, dist, size)."""
+    import json
+    with open(path) as f:
+        c = json.load(f)
+    size = c.get("summary", {}).get("image_size") or c.get("image_size")
+    return dict(K=c["K"], dist=list(c.get("dist", [])) + [0.0] * 5, size=size)
+
+
+def undistort_normalised(xd, yd, dist, iters=8):
+    """Invert the Brown-Conrady lens model (OpenCV k1 k2 p1 p2 k3) for one
+    normalised image point, the same fixed-point iteration cv2.undistortPoints
+    uses. Pure Python so the brain keeps no OpenCV dependency."""
+    k1, k2, p1, p2, k3 = (list(dist) + [0.0] * 5)[:5]
+    x, y = xd, yd
+    for _ in range(iters):
+        r2 = x * x + y * y
+        radial = 1 + k1 * r2 + k2 * r2 * r2 + k3 * r2 * r2 * r2
+        dx = 2 * p1 * x * y + p2 * (r2 + 2 * x * x)
+        dy = p1 * (r2 + 2 * y * y) + 2 * p2 * x * y
+        x = (xd - dx) / radial
+        y = (yd - dy) / radial
+    return x, y
+
+
+def distort_normalised(x, y, dist):
+    """Forward lens model (for tests and simulation)."""
+    k1, k2, p1, p2, k3 = (list(dist) + [0.0] * 5)[:5]
+    r2 = x * x + y * y
+    radial = 1 + k1 * r2 + k2 * r2 * r2 + k3 * r2 * r2 * r2
+    return (x * radial + 2 * p1 * x * y + p2 * (r2 + 2 * x * x),
+            y * radial + p1 * (r2 + 2 * y * y) + 2 * p2 * x * y)
+
+
 class CameraModel:
     # rays flatter than this (deg below the horizon) are rejected: their
     # ground intersection is too far away and too sensitive to attitude error
     MIN_DEPRESSION_DEG = 20.0
 
-    def __init__(self, img_w, img_h, hfov_deg=66.0, pixel_sigma=2.0):
+    def __init__(self, img_w, img_h, hfov_deg=66.0, pixel_sigma=2.0, calib=None):
+        """calib: load_calibration() result (or None for an ideal pinhole from
+        hfov_deg). Its K is scaled from the calibration resolution to img_w x
+        img_h, and lens distortion is removed from every pixel before the ray
+        is cast."""
         self.img_w = img_w
         self.img_h = img_h
         self.hfov = math.radians(hfov_deg)
         self.pixel_sigma = pixel_sigma
         self.fx = (img_w / 2.0) / math.tan(self.hfov / 2.0)
         self.fy = self.fx
+        self.cx, self.cy = img_w / 2.0, img_h / 2.0
+        self.dist = None
+        if calib:
+            cw, ch = calib.get("size") or (img_w, img_h)
+            sx, sy = img_w / float(cw), img_h / float(ch)
+            K = calib["K"]
+            self.fx, self.fy = K[0][0] * sx, K[1][1] * sy
+            self.cx, self.cy = K[0][2] * sx, K[1][2] * sy
+            self.hfov = 2 * math.atan(img_w / (2 * self.fx))
+            if any(abs(v) > 1e-12 for v in calib.get("dist", [])):
+                self.dist = calib["dist"]
 
     def gsd(self, alt):
         """Ground sample distance at nadir, metres per pixel."""
@@ -105,9 +154,10 @@ class CameraModel:
 
     def _ground(self, u, v, x, y, alt, roll, pitch, yaw, tilt):
         """Pixel (u, v) -> (world_x, world_y), or None if the ray misses."""
-        ray_c = [(u - self.img_w / 2.0) / self.fx,
-                 (v - self.img_h / 2.0) / self.fy,
-                 1.0]
+        xn, yn = (u - self.cx) / self.fx, (v - self.cy) / self.fy
+        if self.dist is not None:
+            xn, yn = undistort_normalised(xn, yn, self.dist)
+        ray_c = [xn, yn, 1.0]
         r = _matmul(_body_to_ned(roll, pitch, yaw), _cam_to_body(tilt))
         n, e, d = _matvec(r, ray_c)
         norm = math.sqrt(n * n + e * e + d * d)

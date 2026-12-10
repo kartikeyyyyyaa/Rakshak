@@ -137,6 +137,32 @@ class TestAgentEndToEnd(unittest.TestCase):
         self.assertEqual(self._send(det_msg(4990.0, 1152, 648)), [])
         self.assertEqual(self.agent.stats["no_pose"], 1)
 
+    def _pose(self, t):
+        self.pi.t = t
+        self.agent.on_mavlink(Msg("GLOBAL_POSITION_INT", lat=int(self.lat * 1e7),
+                                  lon=int(self.lon * 1e7), relative_alt=40000))
+        self.agent.on_mavlink(Msg("ATTITUDE", roll=0.0, pitch=0.0, yaw=0.0))
+
+    def test_frame_newer_than_the_last_pose_waits_for_it(self):
+        # exposure 5000.6 is after the newest sample (5000.5): held, not dropped
+        self.assertEqual(self._send(det_msg(5000.6, 1152, 648)), [])
+        self.assertEqual(self.agent.stats["no_pose"], 0)
+        self.assertEqual(len(self.agent._waiting), 1)
+        self._pose(5000.7)                                   # the bracketing ATTITUDE arrives
+        fixes = self._send(det_msg(4990.0, 1152, 648))       # (stale frame in the same tick)
+        self.assertEqual(len(fixes), 1)
+        hx, _ = self.frame.to_local(*HOME)
+        self.assertAlmostEqual(fixes[0].x - hx, 30.0, delta=0.15)
+        self.assertEqual(self.agent.stats["no_pose"], 1)     # only the stale one
+        self.assertEqual(self.agent._waiting, [])
+
+    def test_held_frame_gives_up_after_max_wait(self):
+        self.assertEqual(self._send(det_msg(5000.6, 1152, 648)), [])
+        self.pi.t += 0.6                                     # pose stream stalled
+        self.agent.tick()
+        self.assertEqual(self.agent._waiting, [])
+        self.assertEqual(self.agent.stats["no_pose"], 1)
+
     def test_confirm_role_answers_the_drop_check(self):
         self._send(det_msg(5000.25, 1152, 648, role="confirm"))
         hx, hy = self.frame.to_local(*HOME)

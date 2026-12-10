@@ -119,12 +119,14 @@ def main():
         if now >= next_frame:
             next_frame = now + 1.0 / a.fps
             for L in links:
-                if not L["pos"] or L["alt"] < 8.0:
+                if not L["pos"]:
                     continue
                 x, y = L["pos"]
                 roll, pitch, yaw = L["att"]
                 dets = []
-                for k, (px, py) in enumerate(people + decoys):
+                # like the real service: frames (empty on the pad) stream from power-on,
+                # so pre-flight sees the detector running before take-off
+                for k, (px, py) in enumerate(people + decoys if L["alt"] >= 8.0 else []):
                     if rng.random() > a.recall * (0.5 if k >= len(people) else 1.0):
                         continue
                     uv = to_pixel(px, py, x, y, L["alt"], roll, pitch, yaw)
@@ -139,7 +141,7 @@ def main():
                 role = "confirm" if L["alt"] < 25.0 else "scout"
                 msg = {"v": 1, "type": "detections", "drone": L["id"], "role": role,
                        "frame": L["frame"], "t_exposure": now - 0.03, "img_w": W, "img_h": H,
-                       "gsd_cm": round(100 * L["alt"] / FX, 3), "model": "sitl_camera@00000000",
+                       "gsd_cm": round(100 * max(L["alt"], 1.0) / FX, 3), "model": "sitl_camera@00000000",
                        "conf_threshold": 0.3, "detections": dets, "timing_ms": {"total": 30.0}}
                 tx.sendto((json.dumps(msg) + "\n").encode(), ("127.0.0.1", L["port"]))
                 tx.sendto(json.dumps({"v": 1, "type": "status", "drone": L["id"], "role": role,

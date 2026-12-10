@@ -50,7 +50,7 @@ class PerceptionLink:
     def __init__(self, drone_id, pose_at, port=config.PERCEPTION_PORT,
                  height_port=config.HEIGHT_PORT, host="127.0.0.1", hfov_deg=config.CAM_HFOV_DEG,
                  tilt=0.0, clock=time.monotonic, sock=None, mission_clock=None,
-                 thresholds=None, confirm_conf=0.5):
+                 thresholds=None, confirm_conf=0.5, calib=None):
         """pose_at(t_exposure) -> DronePose | None  (e.g. lambda t: fc.pose_at("D1", t))
         mission_clock() -> float: mission time to stamp fixes with (optional).
         thresholds: path to rakshak-ml's models/deploy/thresholds.json; its
@@ -75,6 +75,10 @@ class PerceptionLink:
         self.sock = sock
         self._out = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self._cams = {}
+        if isinstance(calib, str):                 # path to fieldtest's camera_calib.json
+            from brain.camera import load_calibration
+            calib = load_calibration(calib)
+        self.calib = calib
         self.last_rx = None
         self.state = "unknown"
         self.reason = ""
@@ -93,7 +97,7 @@ class PerceptionLink:
     def _camera(self, w, h):
         key = (w, h)
         if key not in self._cams:
-            self._cams[key] = CameraModel(w, h, hfov_deg=self.hfov)
+            self._cams[key] = CameraModel(w, h, hfov_deg=self.hfov, calib=self.calib)
         return self._cams[key]
 
     # --- receive ---------------------------------------------------------

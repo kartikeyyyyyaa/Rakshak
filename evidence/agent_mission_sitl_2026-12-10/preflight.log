@@ -1,0 +1,39 @@
+$ /usr/local/bin/python /tmp/rk/tools/preflight.py --connect tcp:127.0.0.1:5760,tcp:127.0.0.1:5770,tcp:127.0.0.1:5780 --link mavlink --baud 57600 --json /tmp/sa/run/preflight.json --mission /tmp/rk/missions/sample_flood_zone.plan --cells 3 --capacity 20000
+D1: connected on tcp:127.0.0.1:5760 (sysid 1)
+D2: connected on tcp:127.0.0.1:5770 (sysid 2)
+D3: connected on tcp:127.0.0.1:5780 (sysid 3)
+D1: fence upload OK
+D2: fence upload OK
+D3: fence upload OK
+
+D1: GO
+  ok  link        STABILIZE, disarmed
+  ok  gps         fix 6, 10 sats, HDOP 1.21
+  ok  battery     12.60 V = 4.20 V/cell (3S)
+  ok  settings    all as required
+  ok  prearm      passing
+  ok  perception  ok, model 00000000, 44 frames, 3.0 fps
+  ok  kit switch  no sensor fitted (jams found by the camera only)
+  ok  video       not forwarded (telemetry radio only: GCS shows no live video)
+
+D2: GO
+  ok  link        STABILIZE, disarmed
+  ok  gps         fix 6, 10 sats, HDOP 1.21
+  ok  battery     12.60 V = 4.20 V/cell (3S)
+  ok  settings    all as required
+  ok  prearm      passing
+  ok  perception  ok, model 00000000, 73 frames, 3.0 fps
+  ok  kit switch  no sensor fitted (jams found by the camera only)
+  ok  video       not forwarded (telemetry radio only: GCS shows no live video)
+
+D3: GO
+  ok  link        STABILIZE, disarmed
+  ok  gps         fix 6, 10 sats, HDOP 1.21
+  ok  battery     12.60 V = 4.20 V/cell (3S)
+  ok  settings    all as required
+  ok  prearm      passing
+  ok  perception  ok, model 00000000, 100 frames, 3.0 fps
+  ok  kit switch  no sensor fitted (jams found by the camera only)
+  ok  video       not forwarded (telemetry radio only: GCS shows no live video)
+
+FLEET: GO

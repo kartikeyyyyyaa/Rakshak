@@ -58,9 +58,67 @@ class TunnelOut:
                                  len(payload), data)
 
 
+class PreviewForward:
+    """Live video for the GCS: rakshak-ml sends a small annotated JPEG per frame
+    to localhost:14651 on the Pi; forward it to the ground station's video port
+    (fly.py --gcs listens on 14651 + 10 per drone). Needs an IP link (team
+    Wi-Fi / mesh): a SiK/RFD telemetry radio is far too slow for video."""
+    def __init__(self, listen_port, dest, max_fps=5.0, sock=None):
+        self.dest = dest
+        self.min_gap = 1.0 / max_fps if max_fps else 0.0
+        self.last = -1e9
+        if sock is None:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            sock.bind(("127.0.0.1", listen_port))
+        self.sock = sock
+        self.sock.setblocking(False)
+        self.out = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.stats = dict(frames_in=0, forwarded=0)
+
+    def pump(self, now):
+        while True:
+            try:
+                data, _ = self.sock.recvfrom(65535)
+            except (BlockingIOError, InterruptedError, OSError):
+                break
+            if data[:2] == b"\xff\xd8":            # JPEG
+                self.stats["frames_in"] += 1
+                self.pending = data               # only the newest frame matters
+        if getattr(self, "pending", None) is not None and now - self.last >= self.min_gap:
+            self.last = now
+            try:
+                self.out.sendto(self.pending, self.dest)
+                self.stats["forwarded"] += 1
+            except OSError:
+                pass                              # Wi-Fi down: video is best effort
+            self.pending = None
+
+    def close(self):
+        for s in (self.sock, self.out):
+            try:
+                s.close()
+            except OSError:
+                pass
+
+
+class BaySwitch:
+    """Magazine microswitch: each kit leaving the bay presses it once. Counted
+    on the Pi (falling edges, 50 ms debounce) and reported with every status,
+    so the brain can tell a real release from a jam."""
+    def __init__(self, pin):
+        from gpiozero import Button           # Raspberry Pi OS ships gpiozero
+        self.count = 0
+        self.button = Button(pin, pull_up=True, bounce_time=0.05)
+        self.button.when_pressed = self._hit
+
+    def _hit(self):
+        self.count += 1
+
+
 class DroneAgent:
     def __init__(self, drone_id, drone_idx, out, mav=None, link=None, clock=time.monotonic,
-                 link_latency=0.002, pose_offset=0.0):
+                 link_latency=0.002, pose_offset=0.0, preview=None, bay=None):
         self.drone_id, self.idx = drone_id, drone_idx
         self.out, self.mav, self.clock = out, mav, clock
         self.link_latency = link_latency
@@ -70,6 +128,11 @@ class DroneAgent:
         self.seq = 0
         self._last_status = 0.0
         self.link = link or PerceptionLink(drone_id, pose_at=self.poses.pose_at, clock=clock)
+        self.preview = preview                 # PreviewForward or None
+        self._waiting = []                     # (t_rx, msg): frame newer than the newest pose
+        self.max_wait = 0.5                    # s to wait for the pose that brackets a frame
+        self.bay = bay                         # BaySwitch (or anything with .count) or None
+        self._bay_sent = None
         self.stats = dict(frames=0, fixes_sent=0, messages=0, no_pose=0)
 
     # --- pose from the Pixhawk ----------------------------------------------
@@ -116,34 +179,56 @@ class DroneAgent:
                 continue
             self.link.state = "ok" if self.link.state in ("unknown", "ok") else self.link.state
             self.stats["frames"] += 1
-            before = self.link.stats["no_pose"]
-            fixes = self.link._project(msg)
-            self.stats["no_pose"] += self.link.stats["no_pose"] - before
-            if not fixes:
+            self._waiting.append((self.clock(), msg))
+        # A frame stamped after the newest pose sample cannot be interpolated yet:
+        # keep it (up to max_wait) until the next ATTITUDE brackets it, instead of
+        # dropping it. Frames older than the pose history are dropped at once.
+        newest = self.poses.newest()
+        keep = []
+        for t_rx, msg in self._waiting:
+            t_exp = msg["t_exposure"] + self.poses.offset
+            if newest is not None and t_exp > newest and self.clock() - t_rx < self.max_wait:
+                keep.append((t_rx, msg))
                 continue
-            rows = []
-            for f in fixes:
-                lat, lon = self.frame.to_gps(f.x, f.y)
-                rows.append((lat, lon, f.sxx, f.syy, f.sxy, f.confidence))
-            for p in fix_wire.encode_fixes(self.idx, msg.get("role", "scout"), self.seq,
-                                           msg.get("frame", 0), int(self.clock() * 1000), rows):
-                self.out.send(p)
-                self.seq = (self.seq + 1) & 0xFFFF
-                self.stats["messages"] += 1
-            self.stats["fixes_sent"] += len(rows)
+            self._send_frame(msg)
+        self._waiting = keep
+
+    def _send_frame(self, msg):
+        before = self.link.stats["no_pose"]
+        fixes = self.link._project(msg)
+        self.stats["no_pose"] += self.link.stats["no_pose"] - before
+        if not fixes:
+            return
+        rows = []
+        for f in fixes:
+            lat, lon = self.frame.to_gps(f.x, f.y)
+            rows.append((lat, lon, f.sxx, f.syy, f.sxy, f.confidence))
+        for p in fix_wire.encode_fixes(self.idx, msg.get("role", "scout"), self.seq,
+                                       msg.get("frame", 0), int(self.clock() * 1000), rows):
+            self.out.send(p)
+            self.seq = (self.seq + 1) & 0xFFFF
+            self.stats["messages"] += 1
+        self.stats["fixes_sent"] += len(rows)
 
     def tick(self):
         self.pump_mavlink()
         self.pump_perception()
+        if self.preview is not None:
+            self.preview.pump(self.clock())
         if self.alt is not None:
             self.link.send_height(self.alt)
         now = self.clock()
+        bay = None if self.bay is None else self.bay.count
+        if bay != self._bay_sent:                   # a kit left the bay: tell the brain now
+            self._last_status = -1e9
         if now - self._last_status >= 1.0:          # 1 Hz: perception health to the ground
             self._last_status = now
             state = self.link.state if self.link.healthy else (
                 "failed" if self.link.last_rx is not None else "unknown")
-            self.out.send(fix_wire.encode_status(self.idx, self.seq, int(now * 1000), state,
-                                                 self.stats["frames"], self.link.model))
+            self.out.send(fix_wire.encode_status(
+                self.idx, self.seq, int(now * 1000), state, self.stats["frames"], self.link.model,
+                bay=bay, video=self.preview.stats["forwarded"] if self.preview else 0))
+            self._bay_sent = bay
             self.seq = (self.seq + 1) & 0xFFFF
 
 
@@ -157,6 +242,13 @@ def main(argv=None):
                     help="rakshak-ml detections port on this Pi")
     ap.add_argument("--pose-offset", type=float, default=0.0,
                     help="bench-measured camera-vs-pose clock offset, s")
+    ap.add_argument("--calib", default=None,
+                    help="camera_calib.json from fieldtest/calibrate_camera.py (lens + focal length)")
+    ap.add_argument("--bay-pin", type=int, default=None,
+                    help="GPIO (BCM) of the magazine microswitch, to ground when a kit passes")
+    ap.add_argument("--video-to", default="auto",
+                    help="udp:<gcs ip>:<port> for the live preview; auto = same host as --to on "
+                         "port 14651 + 10 per drone; none = off (needed with --to mavlink)")
     a = ap.parse_args(argv)
     from pymavlink import mavutil
     idx = int(a.drone.lstrip("Dd")) if a.drone[1:].isdigit() else 0
@@ -170,8 +262,21 @@ def main(argv=None):
     else:
         _, host, port = a.to.split(":")
         out = UdpOut(host, port)
-    link = PerceptionLink(a.drone, pose_at=None, port=a.port)
-    agent = DroneAgent(a.drone, idx, out, mav=mav, link=link, pose_offset=a.pose_offset)
+    link = PerceptionLink(a.drone, pose_at=None, port=a.port, calib=a.calib)
+    preview = None
+    video = a.video_to
+    if video == "auto":
+        video = (f"udp:{a.to.split(':')[1]}:{config.PERCEPTION_PORT + 1 + 10 * max(idx - 1, 0)}"
+                 if a.to.startswith("udp:") else "none")
+    if video != "none":
+        _, vhost, vport = video.split(":")
+        preview = PreviewForward(config.PERCEPTION_PORT + 1, (vhost, int(vport)))
+    else:
+        print(f"{a.drone}: no live video to the GCS (fixes go over the telemetry radio, which "
+              f"cannot carry video; use team Wi-Fi with --to udp:... or a separate video link)")
+    bay = BaySwitch(a.bay_pin) if a.bay_pin is not None else None
+    agent = DroneAgent(a.drone, idx, out, mav=mav, link=link, pose_offset=a.pose_offset,
+                       preview=preview, bay=bay)
     link.pose_at = agent.poses.pose_at
     print(f"{a.drone}: agent up, detections on :{a.port}, fixes -> {a.to}")
     last = time.monotonic()

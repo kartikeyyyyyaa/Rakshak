@@ -30,7 +30,7 @@ POSITION_ONLY = 0b110111111000   # ignore velocity, accel, yaw, yaw-rate
 class MavlinkFlightController(FlightController):
     def __init__(self, urls, frame, ids=None, servo=9, pwm_release=1900,
                  pwm_hold=1100, heartbeat_timeout=30, link_latency=0.0,
-                 pose_offset=0.0, source_system=None):
+                 pose_offset=0.0, source_system=None, baud=57600):
         """link_latency: seconds from autopilot to companion, subtracted from
         receipt time when stamping poses. pose_offset: bench-measured
         camera-vs-pose clock offset (see flight/pose_buffer.py)."""
@@ -50,7 +50,7 @@ class MavlinkFlightController(FlightController):
         self.link_latency = link_latency
         ids = ids or [f"D{i + 1}" for i in range(len(urls))]
         for did, url in zip(ids, urls):
-            m = mavutil.mavlink_connection(url, source_system=self.sysid,
+            m = mavutil.mavlink_connection(url, baud=baud, source_system=self.sysid,
                                            source_component=BRAIN_COMPID)
             hb = m.wait_heartbeat(timeout=heartbeat_timeout)
             if hb is None:

@@ -111,6 +111,12 @@ class PayloadManager:
         self.events.append(ev)
         return True
 
+    def release_failed(self, ev: ReleaseEvent):
+        """Mechanism feedback said the kit never left: undo the booking."""
+        b = self.bays[ev.drone]
+        self.released = max(0, self.released - 1)
+        b.kits += 1
+
     def classify(self, ev: ReleaseEvent, kit_left_bay, observed):
         """Closed-loop outcome from mechanism feedback + camera observation."""
         if not kit_left_bay:

@@ -276,7 +276,11 @@ def _drop(drone, world, registry, dt, payload):
                 return
             drone.descend_left = None
         nonce = payload.new_nonce(drone.id) if payload else f"{drone.id}@{world.t:.1f}"
-        jam = world.rng.random() < config.BAY_JAM_PROB
+        # Real drones: the magazine switch count (flight/drone_agent.py) is read again at
+        # VERIFY; until then assume the kit left. Simulation: a dice roll per release.
+        bay_sensor = getattr(world, "bay_count", None)
+        drone.bay0 = bay_sensor(drone) if bay_sensor else None
+        jam = False if drone.bay0 is not None else world.rng.random() < config.BAY_JAM_PROB
         impact = None if jam else world.kit_impact(drone, (rx, ry))
         ev = ReleaseEvent(nonce=nonce, drone=drone.id, track=t.id, t=round(world.t, 2),
                           target=(round(t.x, 2), round(t.y, 2)),
@@ -315,6 +319,16 @@ def _drop(drone, world, registry, dt, payload):
             return
     drone.hold_low_since = None
     ev, impact, jam = drone.pending_event
+    bay0 = getattr(drone, "bay0", None)
+    if bay0 is not None:
+        now = world.bay_count(drone)
+        if now is not None and now == bay0:       # no kit passed the switch: still aboard
+            jam = True
+            drone.kits += 1                       # the release was booked; undo it
+            if payload:
+                payload.release_failed(ev)
+            world._log("payload", f"{drone.id}: magazine switch saw no kit leave ({ev.nonce})")
+        drone.bay0 = None
     observed = None if jam else world.observe_kit(drone, impact)
     if payload:
         outcome = payload.classify(ev, kit_left_bay=not jam, observed=observed)
