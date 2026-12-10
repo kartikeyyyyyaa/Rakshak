@@ -48,6 +48,8 @@ def build_commands(a, out):
         fly += ["--gcs", str(a.gcs)]
     if a.max_time:
         fly += ["--max-time", str(a.max_time)]
+    if a.profile:
+        fly += ["--profile", a.profile]
     return pre, fly
 
 
@@ -94,6 +96,7 @@ def main(argv=None):
     ap.add_argument("--alt", type=float, default=40.0)
     ap.add_argument("--gcs", type=int, default=8080, help="GCS port (0 = no GCS)")
     ap.add_argument("--max-time", type=float)
+    ap.add_argument("--profile", help="flight profile (default hardware/flight_profile.json if present)")
     ap.add_argument("--out", help="run folder (default runs/<date-time>)")
     ap.add_argument("--yes", action="store_true", help="no GO prompt (SITL / rehearsal)")
     ap.add_argument("--force", action="store_true", help="launch on NO-GO (logged; never in competition)")
@@ -102,6 +105,8 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.mission:                      # child processes run from the repo root
         a.mission = os.path.abspath(a.mission)
+    if a.profile:
+        a.profile = os.path.abspath(a.profile)
 
     out = os.path.abspath(a.out) if a.out else os.path.join(ROOT, "runs", dt.datetime.now().strftime("%Y-%m-%d_%H%M%S"))
     pre, fly = build_commands(a, out)

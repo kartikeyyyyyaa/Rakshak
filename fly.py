@@ -21,6 +21,7 @@ pattern and failsafes, but will not detect anyone. Read flight/FLIGHT.md first.
 """
 
 import argparse
+import os
 import time
 
 import config
@@ -56,6 +57,9 @@ def main():
     ap.add_argument("--report", help="write geotags.csv / geojson / mission_report.json here")
     ap.add_argument("--baud", type=int, default=57600,
                     help="serial telemetry radios (SiK/RFD900 default 57600); ignored for tcp/udp")
+    ap.add_argument("--profile", help="real drone's speed / battery / leg times "
+                    "(fieldtest.flight_log --profile); default hardware/flight_profile.json "
+                    "if it exists. --mavlink only")
     ap.add_argument("--gcs", type=int, metavar="PORT",
                     help="serve the single-operator GCS on this port (ABORT / RECALL only)")
     ap.add_argument("--survivors", type=int, default=6, help="--fake only")
@@ -88,6 +92,16 @@ def main():
     else:
         from flight.geo import ArenaFrame
         from flight.mavlink_fc import MavlinkFlightController
+        from flight import profile as fprofile
+        ppath = args.profile or (fprofile.DEFAULT_PATH if os.path.exists(fprofile.DEFAULT_PATH) else None)
+        if ppath:
+            prof = fprofile.load(ppath)
+            fprofile.apply(prof)
+            print(f"flight profile {ppath}: {fprofile.describe(prof)}")
+        else:
+            print("WARNING: no flight profile -- battery planning uses SIMULATOR numbers "
+                  f"({config.DRAIN_BASE} %/s, {config.SPEED} m/s). Make one from a test flight: "
+                  "python -m fieldtest.flight_log <log>.BIN --profile hardware/flight_profile.json")
         if mission is not None:
             frame = mission.frame
         elif args.home_lat is None or args.home_lon is None:

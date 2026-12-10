@@ -44,6 +44,7 @@ flowchart LR
 | Planning | `brain/coverage.py`, `brain/allocator.py` | lanes per drone; which drone serves which survivor | leases expire -> back to auction |
 | Execution | `brain/executor.py`, `brain/drop_model.py`, `brain/payload.py` | confirm, wind-corrected release point, verify kit landed | traffic, safety |
 | Traffic | `brain/traffic.py` | separation, height layers (37/40/43 m), one drone low per spot, pad order | safety |
+| Battery planning | `brain/energy.py`, `flight/profile.py` | power by flight phase, cost of each delivery, landing and pad queue, distance-based reserve | — |
 | Safety (brain) | `brain/safety.py`, `brain/failsafes.py` | battery reserve, geofence, link loss, abort, recall | operator ABORT / RECALL |
 | Safety (autopilot) | ArduCopter + `flight/fc_params.py` | RTL if the brain dies (5 s), low battery, fence breach, RC loss, EKF | the safety pilot's RC |
 | Swarm messages | `brain/protocol.py`, `brain/mesh.py` | ids, seq, ack, expiry, epochs, CRC; DIGEST/DELTA resync | — |
@@ -79,7 +80,7 @@ stateDiagram-v2
 | Claim | Evidence | Reproduce |
 | --- | --- | --- |
 | Scores, kit error, separation over 8 scenarios | `results/eval.json` | `python evaluate.py --seeds 20` |
-| 3 all-rounders fastest, 7:50 mean / 8:24 worst on 10 ha | `evidence/strategy_study_2026-12-09/` | `python tools/strategy_study.py --from-log evidence/flight_log_sitl_2026-12-09/flight_log.json` |
+| 3 all-rounders fastest, 7:08 mean / 7:48 worst on 10 ha | `evidence/strategy_study_2026-12-10/` | `python tools/strategy_study.py --from-log evidence/flight_log_sitl_2026-12-09/flight_log.json` |
 | Full 3-drone missions on real ArduPilot (SITL) | `evidence/sitl_2026-12-09/` | see its README |
 | Autopilot failsafes (brain crash, battery, fence, servo, landing) | `evidence/fc_failsafe_2026-12-09/` | `tools/fc_setup.py`, `tools/fc_failsafe_test.py` |
 | Vertical timings and drain from flight logs | `evidence/flight_log_sitl_2026-12-09/` | `python -m fieldtest.flight_log <log>.BIN` |

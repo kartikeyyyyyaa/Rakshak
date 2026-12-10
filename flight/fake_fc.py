@@ -77,6 +77,14 @@ class FakeFlightController(FlightController):
         if not v.armed:
             return
         drain = config.DRAIN_BASE * self.batt_mult * (1 + 0.75 * self.wind)
+        # by flight phase, like brain/energy.py (power relative to cruise)
+        pp = config.PHASE_POWER
+        if v.mode == "LAND" or v.alt > v.target_alt + 0.2:
+            drain *= pp.get("descend", 1.0)
+        elif v.alt < v.target_alt - 0.2:
+            drain *= pp.get("climb", 1.0)
+        elif not v.target or math.hypot(v.target[0] - v.x, v.target[1] - v.y) < 0.5:
+            drain *= pp.get("hover", 1.0)
         v.battery -= drain * dt
         if v.battery <= 0:                           # out of power: it falls
             v.battery, v.alt, v.armed, v.landed, v.mode = 0.0, 0.0, False, True, "CRASH"

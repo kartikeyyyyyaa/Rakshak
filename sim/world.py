@@ -116,8 +116,10 @@ class World:
         return dist(d.x, d.y, config.HOME[0], config.HOME[1])
 
     def battery_to_home(self, d: Drone):
-        """% battery needed to fly straight home right now."""
-        return (self.dist_home(d) / config.SPEED) * self.drain_rate()
+        """% battery needed to get home and land right now (climb out if low,
+        cruise, landing descent), without the reserve -- see brain/energy.py."""
+        from brain import energy
+        return energy.home_cost(self, d)
 
     # --- wind / delivery physics (v2) --------------------------------
     def wind_ms(self):

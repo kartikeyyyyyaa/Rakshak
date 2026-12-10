@@ -19,7 +19,7 @@ No Lua scripts are needed: every safety behaviour below is a built-in ArduPilot 
 | --- | --- | --- |
 | Brain crashes / laptop or Pi dies / link to the brain lost | **RTL after 5 s** | brain = MAVLink sysid 245 with a 1 Hz heartbeat; `MAV_GCS_SYSID`/`SYSID_MYGCS` = 245, `FS_GCS_ENABLE` = 1 |
 | Safety pilot's RC lost | RTL | `FS_THR_ENABLE` = 1 |
-| Battery low / critical | RTL / land now | `BATT_FS_LOW_ACT` = 2, `BATT_FS_CRT_ACT` = 1, 3.5 / 3.3 V per cell, 25 % mAh |
+| Battery low / critical | RTL / land now | `BATT_FS_LOW_ACT` = 2, `BATT_FS_CRT_ACT` = 1, 3.5 / 3.3 V per cell, 25 % mAh; `BATT_FS_VOLTSRC` = 1 (sag-compensated voltage, so a hard climb does not trip a false low-battery RTL) |
 | Leaves the mission boundary or climbs past 60 m | RTL | `FENCE_*`; the brain uploads the organiser's polygon before takeoff |
 | Bad position estimate / crash / vibration | land / disarm / safe altitude hold | `FS_EKF_ACTION`, `FS_CRASH_CHECK`, `FS_VIBE_ENABLE` |
 

@@ -140,8 +140,8 @@ def build(out):
             "training data, where we stand, and the remaining work by category", "sub"),
           P("10 December 2026 · the day before the drone-brain code submission (11 Dec)", "small"),
           Spacer(1, 8 * mm)]
-    S.append(kpis([("3,093 → 10,685", "lines of Python (non-blank)"), ("37 → 155", "automated tests, all passing"),
-                   ("11 → 20", "brain modules"),
+    S.append(kpis([("3,093 → 11,534", "lines of Python (non-blank)"), ("37 → 172", "automated tests, all passing"),
+                   ("11 → 21", "brain modules"),
                    (f"{sc['counts'].get('Validated', 0)} / {sc['total']}", "checklist items validated in tests, sim or SITL")]))
     S += [Spacer(1, 7 * mm), P("Summary", "h1")]
     S += bullets([
@@ -155,7 +155,7 @@ def build(out):
         "It scores itself with the NIDAR points table and flew 3 ArduPilot SITL autopilots end to end: "
         "14 of 14 people kitted within 0.07 m, 4 of 4 decoys rejected, 0 fence breaches.",
         "<b>Fastest use of 3 drones:</b> three identical all-rounders, each searching its own band and "
-        "dropping its own kits: 7:50 mean, 8:24 worst over 20 random 10 ha layouts with climb, descent "
+        "dropping its own kits: 7:08 mean, 7:48 worst over 20 random 10 ha layouts with climb, descent "
         "and landing times measured from our own SITL logs, every survivor kitted in every run. Splitting into scouts and delivery drones is slower or fails.",
         "<b>The detector is now the weak link.</b> On a realistic flood test video our quickly trained "
         "model finds 30 % of people. Public rescue models trained on other datasets find 40 % each and "
@@ -177,10 +177,10 @@ def build(out):
                "counted without blanks or comments; tests counted as <font name='Mono' size='8.5'>test_*</font> methods."))
     S.append(table([
         ["", "Before (0109e63)", "After (10 Dec)", "Change"],
-        ["Python files", "41", "91", "+50"],
-        ["Lines of Python", "3,093", "10,685", "×3.5"],
-        ["Automated tests", "37", "155", "+118 (all pass)"],
-        ["Brain modules (brain/)", "11", "20", "+9 new"],
+        ["Python files", "41", "95", "+54"],
+        ["Lines of Python", "3,093", "11,534", "×3.7"],
+        ["Automated tests", "37", "172", "+135 (all pass)"],
+        ["Brain modules (brain/)", "11", "21", "+10 new"],
         ["Folders", "brain, detector, flight, sim, tests, train",
          "+ mission, gcs, tools, fieldtest, hardware, deploy, missions, evidence", "+8"],
         ["Outside dependencies for the brain", "none (standard library)", "none (standard library)", "unchanged"],
@@ -288,9 +288,18 @@ def build(out):
     s1, s2 = st10["S1"], st10["S2"]
     S.append(P(f"<b>Use S1.</b> The drone that finds a person is usually the nearest one, so the kit goes down with no "
                f"extra flying. A delivery-only drone waits idle, carries 10-12 kits (55-75 % faster battery drain) "
-               f"and every delivery depends on it: S2 runs out of battery with kits on board (all 10 kitted in "
+               f"and every delivery depends on it: S2's delivery drone cannot serve everyone and still land with the "
+               f"battery reserve (all 10 kitted in "
                f"{s2['all_rescued_pct']} % of runs). S4 locates everyone 2.6× sooner: use it only if geotag time is "
-               f"scored separately. At 1 ha S1 averages 5:47, everyone kitted in all 30 layouts."))
+               f"scored separately. At 1 ha S1 averages 4:23, everyone kitted in all 30 layouts."))
+    S.append(P("<b>Battery (10 Dec).</b> The brain now plans battery by flight phase (climb, cruise, hover, "
+               "descend) and counts each delivery's descents and climbs, the landing and the wait for the pad. "
+               "Drones hop low between close survivors, descend while waiting for the pad, and land above the "
+               "Pixhawk's own 25 % low-battery RTL. Against the 9 Dec brain on the same layouts: 7:50 → 7:08 mean, "
+               "8:24 → 7:48 worst, 3 % less battery per drone, and in a short-battery stress test no drone runs "
+               "flat (the 9 Dec brain let up to 20 of 60 run empty). <font name='Mono' size='8.5'>"
+               "tools/optimal_speed.py</font> estimates the best cruise speed for battery; a speed sweep on test day "
+               "confirms it."))
     S.append(PageBreak())
 
     # ---------------------------------------------------------------- 5. ML
@@ -376,7 +385,7 @@ def build(out):
     S += fig("/home/claude/report/fig/status.png")
     S.append(table([
         ["Area", "State"],
-        ["Brain software (planning, swarm, delivery, safety, traffic)", "Code complete for submission; 155 tests; validated in sim and SITL"],
+        ["Brain software (planning, swarm, delivery, safety, traffic)", "Code complete for submission; 172 tests; validated in sim and SITL"],
         ["On-drone agent and mission-day launch", "Validated in SITL with 3 autopilots; Pi hardware run pending"],
         ["Mission input, geofence, ground station", "Built; fence validated in SITL; ground station run with simulated drones only"],
         ["Perception pipeline (camera model, tiling, UDP link)", "Built and tested end to end with a video"],
@@ -399,7 +408,7 @@ def build(out):
         return KeepTogether([P(title, "h2"), table([["Task", "Priority", "Done when"]] + rows,
                                                    [86 * mm, 16 * mm, CONTENT_W - 102 * mm])])
     S.append(cat("A. Brain software", [
-        ["Push the 10 Dec commit to main (drone agent, bay switch, lens model, video, mission_day.py)", "P0", "main matches this report, 155 tests green"],
+        ["Push the 10 Dec commit to main (drone agent, bay switch, lens model, video, mission_day.py)", "P0", "main matches this report, 172 tests green"],
         ["Run the brain per drone over protocol.py (today one process for all)", "P2", "3 processes, serial link, same score"],
     ]))
     S.append(cat("B. Detector / ML", [
@@ -440,7 +449,7 @@ def build(out):
     ])
     S.append(P("9  How to reproduce every number here", "h1"))
     S.append(Preformatted(
-        "python3 -m unittest discover                  # 155 tests\n"
+        "python3 -m unittest discover                  # 172 tests\n"
         "python3 evaluate.py --seeds 20                 # scoreboard (section 2)\n"
         "python3 tools/strategy_study.py \\\n"
         "    --from-log evidence/flight_log_sitl_2026-12-09/flight_log.json   # section 4\n"

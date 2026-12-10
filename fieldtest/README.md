@@ -26,9 +26,18 @@ input. Run any of them with `-h` for all options.
    radio use the `radio` mode instead.
 3. **One hover-and-legs flight per drone (10 min each).** Take off, cruise one
    lap, descend to 15 m, hold 5 s, descend to 4 m, hold 5 s, climb, land.
+   **Speed sweep in the same flight (5 min):** fly straight level passes of
+   at least 15 s each at 6, 8, 10, 12 and 14 m/s at 40 m with the kits loaded
+   (Mission Planner: change speed between passes). The battery is the same
+   for every pass, so the current per speed is a fair comparison.
    Pull the `.BIN` off the SD card:
-   `python -m fieldtest.flight_log 00000001.BIN --capacity-mah <pack mAh>`.
+   `python -m fieldtest.flight_log 00000001.BIN --capacity-mah <pack mAh> --profile hardware/flight_profile.json`.
    Pass `--capacity-mah`: the autopilot's battery % is often uncalibrated.
+   `--profile` writes what `fly.py` plans with (speed, cruise drain, power per
+   flight phase, leg times). The speed sweep prints the best-range speed;
+   compare it with `python tools/optimal_speed.py` and set it with
+   `python tools/fc_setup.py --speed <m/s> --write` (then fly again so the
+   profile's leg times match the new speed).
 4. **Drops (30 min).** 10+ drops of the real 200 g kit at 4 m onto a marker.
    Measure each landing point with a tape from the marker (or GPS), note wind
    from a hand anemometer, and take the release position from the flight log.

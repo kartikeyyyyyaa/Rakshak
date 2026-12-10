@@ -1,0 +1,3 @@
+D3: no live video to the GCS (fixes go over the telemetry radio, which cannot carry video; use team Wi-Fi with --to udp:... or a separate video link)
+D3: agent up, detections on :14670, fixes -> mavlink
+D3: {'frames': 2980, 'fixes_sent': 528, 'messages': 474, 'no_pose': 0}

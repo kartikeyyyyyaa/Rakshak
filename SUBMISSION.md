@@ -11,7 +11,7 @@ survivors, confirm each one from 15 m, drop a 200 g survival kit within 1 m, and
 ## Run it in 3 commands (Python 3.9+, standard library only)
 
 ```bash
-python -m unittest discover -s tests        # 155 tests (the calibration test needs opencv)
+python -m unittest discover -s tests        # 172 tests (the calibration test needs opencv)
 python run.py --all                          # every scenario, one summary table
 python fly.py --fake --gcs 8080 --realtime   # live single-operator GCS at http://localhost:8080
 ```
@@ -25,7 +25,8 @@ Real or SITL drones, one command (pre-flight GO/NO-GO, operator types GO, autono
 | What | Result | Evidence |
 | --- | --- | --- |
 | Simulator, 8 scenarios × 20 seeds | dense (10 survivors): 100 % kitted, 596/600 pts mean, kit error 0.55 m; calm, comms loss, decoys: 100 %; one drone dies mid-mission: 97 %; 0 fence breaches anywhere; min separation ≥ 9.2 m | `python evaluate.py --seeds 20` |
-| Fastest use of 3 drones | 3 all-rounders: 10 ha in 7:50 mean / 8:24 worst, everyone kitted in 20/20 layouts, all inside the 15-min bonus; scout/delivery splits are slower or fail | `evidence/strategy_study_2026-12-09/` |
+| Fastest use of 3 drones | 3 all-rounders: 10 ha in 7:08 mean / 7:48 worst, everyone kitted in 20/20 layouts, all inside the 15-min bonus; scout/delivery splits are slower or fail | `evidence/strategy_study_2026-12-10/` |
+| Battery | planned by flight phase: deliveries, landing and pad queue counted; low hops between close survivors; descend while waiting for the pad; lands above the Pixhawk's own low-battery RTL. 10 ha: 42 s faster, 3 % less battery per drone; short-battery stress test: 0 drones run flat (was up to 20 of 60) | `evidence/strategy_study_2026-12-10/`, `STATUS.md` (Battery) |
 | Real ArduPilot (SITL, 3 autopilots) | 14/14 people geotagged and kitted within 3 m (release error ≤ 0.07 m), 4/4 decoys rejected, 0 fence breaches; run 2: 3/3 landed inside the 12 ft pad | `evidence/sitl_2026-12-09/` |
 | Drone agents + one-command launch (SITL, 3 autopilots) | detection projected on each drone's "Pi", only GPS fixes over the telemetry link; `mission_day.py` stopped on a NO-GO, then GO → 8/8 people kitted within 3 m, decoys rejected, 0 % frames lost | `evidence/agent_mission_sitl_2026-12-10/` |
 | Autopilot safety net (SITL) | brain killed → RTL in 5.0 s; low battery → RTL; target outside fence refused, breach → RTL; kit servo 1900→1100 | `evidence/fc_failsafe_2026-12-09/` |
@@ -44,7 +45,7 @@ Real or SITL drones, one command (pre-flight GO/NO-GO, operator types GO, autono
 | One GCS, one operator, live video | `gcs/server.py` via `fly.py --gcs`; drone agent forwards camera previews over an IP link | built; real cameras on hardware |
 | Failsafes: geofence, RTH, low battery, link loss, abort, recall | brain: `brain/safety.py`, `brain/failsafes.py`; autopilot: `flight/fc_params.py` | sim + SITL validated, both layers |
 | 12 ft × 12 ft pad, safe landing | `brain/traffic.py` landing slots, one drone at a time | sim + SITL validated |
-| 30-min limit, ≤ 15-min fast bonus | strategy study | 7:50 mean on 10 ha |
+| 30-min limit, ≤ 15-min fast bonus | strategy study | 7:08 mean on 10 ha |
 | 5-minute setup | one mission file + one command (`tools/mission_day.py`, pre-flight GO/NO-GO built in) | SITL ✔; timed rehearsal on hardware |
 | Fleet AUW ≤ 25 kg, custom airframe | `feasibility.py`, `hardware/fleet.json` | needs weighed parts |
 

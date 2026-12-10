@@ -10,12 +10,40 @@ Status words follow the task-allocation document's definition of done:
 Nothing below is VALIDATED on a real drone yet. Do not report a SIM-VALIDATED feature as flight-proven.
 
 ```bash
-python -m unittest discover          # 155 tests (calibration test needs opencv)
+python -m unittest discover          # 172 tests (calibration test needs opencv)
 python evaluate.py --seeds 20        # scoreboard incl. the NIDAR score (600 max)
 python feasibility.py --sweep        # mass / endurance / coverage / time budget
 python run.py dense --mission missions/sample_flood_zone.plan --report results/demo
 python fly.py --fake --mission missions/sample_flood_zone.plan
 ```
+
+## Battery (10 Dec, second half)
+
+Every step now plans and saves battery by flight phase (`brain/energy.py`). Measured on the realistic
+strategy study (S1, 20 layouts of 10 ha, SITL-measured leg times), same harness before and after:
+
+| | Before | After |
+| --- | --- | --- |
+| Mission time mean / worst | 7:50 / 8:24 | **7:08 / 7:48** |
+| Battery used per drone (phase model) | 51.4 % | 48.3 % |
+| Hovering while waiting for the pad / traffic, per drone | 36 s | 27 s |
+| Lowest battery left at landing | 37 % | 44 % |
+| Short battery (5-8 min pack): drones that ran flat, of 60 flights | 2-20 | **0** (every drone lands on the pad above 28 %) |
+
+| Change | Where | What it saves |
+| --- | --- | --- |
+| Power by flight phase (cruise / hover / climb / descend), from our SITL logs; real values from `fieldtest.flight_log` | `brain/energy.py`, `config.PHASE_POWER` | correct estimates: a climb costs more than a cruise, a descent less than a hover |
+| Auction and "go home" count every delivery's descents, hover and climb, the landing, and the expected wait for the pad (lowest margin lands first) | `allocator._route_energy`, `safety.supervise`, `traffic._pad` | no task a drone cannot finish and still land with the reserve |
+| Distance-based reserve: trip home × 1.15 + reserve. Real flights: reserve = Pixhawk low-battery level + 3 % | `energy.with_reserve`, `flight/profile.py` | near home the drone keeps working longer; the Pixhawk's own RTL never takes over |
+| A delivery in hand is finished first if it still fits with the reserve | `safety.supervise` | no turning home 3 s from a survivor |
+| Low hop: next survivor within 60 m → climb only to 15 m and fly there low | `executor._can_hop` | ~26 s and a 22 m descent + 22 m climb per pair; called off if another drone goes low nearby |
+| Waiting for the pad: descend to 15 m at the hold point | `executor._return` | descending draws less than hovering; each drone's turn on the pad is shorter |
+| Real vehicles: the pad is held until the autopilot reports touchdown | `LinkedWorld.begin_landing` | safety: before, the next drone could descend into the slot 1-2 m away while the first was still landing |
+| Flight profile: the real drone's speed, cruise drain, phase power and leg times for `fly.py` | `flight/profile.py`, `fieldtest.flight_log --profile`, `fly.py --profile` | real flights no longer plan with the simulator's 2.7-min battery |
+| Best-range cruise speed: physics estimate + measured speed sweep | `tools/optimal_speed.py`, `fieldtest.flight_log` speed sweep, `fc_setup.py --speed` | estimate for the example quad: ~15 m/s uses ~28 % less energy per metre than 10 m/s; confirm on test day |
+| Sag-compensated low-voltage failsafe | `BATT_FS_VOLTSRC = 1` (`fc_params.py`) | no false low-battery RTL during a hard climb |
+
+Evidence: `evidence/strategy_study_2026-12-10/`, `evidence/battery_sitl_2026-12-10/`; tests `tests/test_v3_energy.py`.
 
 ## What changed on 10 Dec (code complete; detector training is the last step)
 
@@ -68,18 +96,19 @@ Same brain, same randomised flood zones (10 survivors at least 8 m apart + 3 dec
 12 kits. Clock = until every drone is back on the pad. Vertical timings are **measured from our own 3-drone
 ArduPilot SITL mission logs** with `fieldtest/flight_log.py` (`evidence/flight_log_sitl_2026-12-09/`):
 descend to confirm height 16.2 s, confirm to release 6.8 s, climb back 14.5 s, **landing 39.1 s** (the
-earlier estimate was 15 s). Also 10 m/s cruise, 15-min battery, 15 % reserve, 26 m search radius (52 m camera
-swath at 40 m), heavier drones drain faster. 10 ha: 20 layouts; 1 ha: 30 layouts.
+earlier estimate was 15 s). Also 10 m/s cruise, 15-min battery, land with ≥ 28 % (above the Pixhawk's 25 %
+low-battery RTL), 26 m search radius (52 m camera swath at 40 m), heavier drones drain faster. 10 ha: 20
+layouts; 1 ha: 30 layouts. 10 Dec numbers include the battery work (next section); 9 Dec in brackets.
 Command: `python tools/strategy_study.py --from-log evidence/flight_log_sitl_2026-12-09/flight_log.json [--size 100]`.
 
 | | Strategy | 10 ha mean / worst | all 10 kitted | 1 ha mean / worst | all 10 kitted |
 | --- | --- | --- | --- | --- | --- |
-| **S1** | **3 all-rounders (search + deliver), 4/4/4 kits** | **7:50 / 8:24** | **100 %** | **5:47 / 6:44** | **100 %** |
-| S4 | 3 all-rounders, search everything first, then deliver | 8:16 / 8:58 | 100 % | 5:41 / 6:22 | 93 % |
-| S6 | 3 all-rounders, each finishes its own lanes first | 8:41 / 9:10 | 100 % | 5:49 / 7:13 | 100 % |
-| S5 | 2 all-rounders + 1 delivery drone | 9:05 / 9:46 | 100 % | 5:45 / 6:54 | 90 % |
-| S3 | 1 scout + 2 delivery drones (6/6) | 9:42 / 10:16 | 95 % | 6:34 / 7:54 | 100 % |
-| S2 | 2 scouts + 1 delivery drone (12 kits) | 7:12 / 7:15 | 0 % (avg 6.5) | 7:07 / 7:08 | 0 % (avg 6.6) |
+| **S1** | **3 all-rounders (search + deliver), 4/4/4 kits** | **7:08 / 7:48** (7:50 / 8:24) | **100 %** | **4:23 / 5:05** (5:47 / 6:44) | **100 %** |
+| S4 | 3 all-rounders, search everything first, then deliver | 7:10 / 7:56 (8:16 / 8:58) | 100 % | 4:08 / 5:20 | 97 % |
+| S6 | 3 all-rounders, each finishes its own lanes first | 7:33 / 8:25 (8:41 / 9:10) | 100 % | 4:16 / 5:18 | 97 % |
+| S5 | 2 all-rounders + 1 delivery drone | 8:18 / 9:13 (9:05 / 9:46) | 100 % | 4:22 / 5:22 | 97 % |
+| S3 | 1 scout + 2 delivery drones (6/6) | 9:08 / 9:23 (9:42 / 10:16) | 85 % (95 %) | 4:30 / 5:32 | 97 % |
+| S2 | 2 scouts + 1 delivery drone (12 kits) | 5:47 / 5:50 | 0 % (avg 4.2) | 5:38 / 5:42 | 20 % |
 
 **Recommendation: S1.** The drone that finds a person is usually the nearest one, so the kit goes down
 minutes earlier with no extra flying. A dedicated delivery drone waits idle, flies 55-75 % heavier on the
@@ -235,7 +264,7 @@ plus our own flights, with `degrees: 180`. Brain fix from this: PerceptionLink n
 | One GCS, one operator, live video display | IMPLEMENTED: `fly.py --gcs 8080` serves one web interface for every drone (map, fleet, geotags, ABORT/RECALL only) with each drone's live preview (UDP 14651, forwarded by the drone agent over an IP link; a telemetry-only radio cannot carry video); field test with real cameras ☐ |
 | 12 ft × 12 ft pad | SIM-VALIDATED (landing slots) |
 | Geofence, RTH, low battery, C2 loss, abort, recall | SIM-VALIDATED in the brain + SITL-VALIDATED on the autopilot (`evidence/fc_failsafe_2026-12-09/`) |
-| 30-min max, fast bonus ≤ 15 min | SIM-VALIDATED: 3 all-rounders finish 10 ha in 7:50 mean / 8:24 worst with SITL-measured climb, descent and landing times (20 layouts, `tools/strategy_study.py`); 2 drones about 9.5 min (feasibility). Re-run with real-drone logs ☐ |
+| 30-min max, fast bonus ≤ 15 min | SIM-VALIDATED: 3 all-rounders finish 10 ha in 7:08 mean / 7:48 worst with SITL-measured climb, descent and landing times (20 layouts, `tools/strategy_study.py`); 2 drones about 9.5 min (feasibility). Re-run with real-drone logs ☐ |
 
 ## Open risks (in order)
 

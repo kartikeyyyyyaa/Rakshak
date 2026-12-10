@@ -60,7 +60,7 @@ def layer_alt(index, n_drones=3):
     return config.SCOUT_ALT + (index - mid) * config.ALT_LAYER_STEP
 
 
-def settings_for(index, n_drones=3, cells=None, capacity_mah=None):
+def settings_for(index, n_drones=3, cells=None, capacity_mah=None, speed=None):
     """The full list for drone `index` (0-based). cells / capacity_mah come
     from hardware/fleet.json; without them the battery voltages are only checked."""
     sysid = index + 1
@@ -83,6 +83,9 @@ def settings_for(index, n_drones=3, cells=None, capacity_mah=None):
                 "power module configured (4 = analog voltage + current)", check="nonzero"),
         Setting("batt_fs_low", [("BATT_FS_LOW_ACT", 1)], 2, "low battery -> RTL"),
         Setting("batt_fs_crt", [("BATT_FS_CRT_ACT", 1)], 1, "critical battery -> land now"),
+        Setting("batt_fs_voltsrc", [("BATT_FS_VOLTSRC", 1)], 1,
+                "low-voltage failsafe on sag-compensated voltage: a hard climb with a loaded "
+                "pack must not trigger a false low-battery RTL"),
         # --- position failsafes ---------------------------------------------
         Setting("fs_ekf", [("FS_EKF_ACTION", 1)], 1, "bad position estimate -> land"),
         Setting("fs_crash", [("FS_CRASH_CHECK", 1)], 1, "disarm after a crash"),
@@ -101,8 +104,10 @@ def settings_for(index, n_drones=3, cells=None, capacity_mah=None):
         Setting("rtl_alt_final", _new_old("RTL_ALT_FINAL_M", "RTL_ALT_FINAL", 100), 0,
                 "land at home after RTL"),
         # --- speeds the brain and the strategy study assume -----------------
-        Setting("wp_speed", _new_old("WP_SPD", "WPNAV_SPEED", 100), 10.0,
-                "cruise 10 m/s (strategy study and SITL timings)"),
+        Setting("wp_speed", _new_old("WP_SPD", "WPNAV_SPEED", 100), speed or 10.0,
+                f"cruise {speed or 10.0:g} m/s" + (" (best-range speed from tools/optimal_speed.py "
+                                                    "/ the test-day speed sweep)" if speed else
+                                                    " (strategy study and SITL timings)")),
         Setting("wp_speed_up", _new_old("WP_SPD_UP", "WPNAV_SPEED_UP", 100), 3.0,
                 "climb back to cruise after a drop"),
         Setting("wp_speed_dn", _new_old("WP_SPD_DN", "WPNAV_SPEED_DN", 100), 2.0,
@@ -134,8 +139,10 @@ def settings_for(index, n_drones=3, cells=None, capacity_mah=None):
     ]
     if capacity_mah:
         S.append(Setting("batt_capacity", [("BATT_CAPACITY", 1)], capacity_mah, "pack capacity (mAh)"))
-        S.append(Setting("batt_low_mah", [("BATT_LOW_MAH", 1)], round(capacity_mah * 0.25),
-                         "low-battery failsafe at 25 % left (mAh)"))
+        S.append(Setting("batt_low_mah", [("BATT_LOW_MAH", 1)],
+                         round(capacity_mah * config.FC_LOW_PCT / 100.0),
+                         f"low-battery failsafe at {config.FC_LOW_PCT:.0f} % left (mAh); the brain "
+                         f"plans to land above this (flight/profile.py), so it is only a backstop"))
     else:
         S.append(Setting("batt_capacity", [("BATT_CAPACITY", 1)], None,
                          "pack capacity set (fill hardware/fleet.json)", check="nonzero"))

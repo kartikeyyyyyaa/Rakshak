@@ -14,6 +14,7 @@ optimal assignment when drones die and survivors keep appearing.
 """
 
 import config
+from brain import energy
 from sim.world import dist
 
 
@@ -27,7 +28,9 @@ def _queue_end(drone, registry):
 
 
 def _route_energy(drone, registry, world, extra=None):
-    """Approx battery %% to service the queue (+ optional extra track) + RTH."""
+    """Battery %% needed to serve the queue (+ an optional extra track) in order,
+    each delivery's descents, hover and climb included, then get home with the
+    reserve (brain/energy.py)."""
     pts = []
     for tid in drone.queue:
         t = registry.get(tid)
@@ -35,13 +38,7 @@ def _route_energy(drone, registry, world, extra=None):
             pts.append((t.x, t.y))
     if extra:
         pts.append(extra)
-    px, py = drone.x, drone.y
-    legs = 0.0
-    for (qx, qy) in pts:
-        legs += dist(px, py, qx, qy)
-        px, py = qx, qy
-    legs += dist(px, py, config.HOME[0], config.HOME[1])   # return home
-    return (legs / config.SPEED) * world.drain_rate() + config.RESERVE
+    return energy.route_cost(world, drone, pts)
 
 
 def lease_seconds(drone, registry, track):

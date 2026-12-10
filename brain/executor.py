@@ -24,7 +24,7 @@ v2 -- DROP is a closed loop with three phases (drone.phase):
 
 import config
 from brain.coverage import CELL  # noqa: F401  (kept for callers importing it here)
-from brain import drop_model
+from brain import drop_model, energy
 from brain.payload import ReleaseEvent, DELIVERED, UNVERIFIED, FAILED
 
 
@@ -33,9 +33,18 @@ def step(drone, world, registry, coverage, dt, policy=None, payload=None, hold=F
     yield this tick: it hovers in place but keeps its plan."""
     if drone.state in ("DEAD", "LANDED"):
         return
-    drone.battery -= world.drain_rate() * getattr(drone, "drain_mult", 1.0) * dt
+    x0, y0 = drone.x, drone.y
 
-    if hold and drone.state in ("SWEEP", "DELIVER", "RTH"):
+    if getattr(drone, "climb_left", 0) > 0:
+        # climbing back to cruise height in place (a low hop that was called off).
+        # Real vehicles: until the autopilot reports the height (climb_left caps the wait)
+        drone.climb_left -= dt
+        if getattr(world, "real_altitude", False) and getattr(drone, "alt", None) is not None \
+                and drone.alt >= world.target_alt(drone) - 2.0:
+            drone.climb_left = 0.0
+        world.move_toward(drone, drone.x, drone.y, dt)    # hold position (real: climb to cruise)
+        drone.act = "Climbing to cruise height"
+    elif hold and drone.state in ("SWEEP", "DELIVER", "RTH"):
         drone.act = "Holding for traffic"
     elif drone.state == "SWEEP":
         _sweep(drone, world, registry, coverage, dt, policy)
@@ -46,9 +55,19 @@ def step(drone, world, registry, coverage, dt, policy=None, payload=None, hold=F
     elif drone.state == "RTH":
         _return(drone, world, dt)
 
+    # battery: what this tick cost in the phase the drone was actually in
+    moved = ((drone.x - x0) ** 2 + (drone.y - y0) ** 2) ** 0.5 > 0.3 * config.SPEED * dt
+    ph = energy.phase_now(drone, moved)
+    drone.battery -= energy.rate(world, drone, ph) * dt
+    pt = drone.__dict__.setdefault("phase_s", {})
+    pt[ph] = pt.get(ph, 0.0) + dt
+    if not moved and ph == "hover" and _waiting(drone):
+        pt["waiting"] = pt.get("waiting", 0.0) + dt
+
     # a cell only counts as searched while the camera + detector are healthy,
     # and not while the drone is low over a survivor at the confirm stage
-    if drone.flying and getattr(drone, "perception_ok", True) and drone.state != "DROP":
+    if (drone.flying and getattr(drone, "perception_ok", True) and drone.state != "DROP"
+            and not getattr(drone, "low_hop", False) and not getattr(drone, "preland_s", 0)):
         coverage.mark(drone.x, drone.y, world.detect_radius(), who=drone.id)
 
 
@@ -112,18 +131,40 @@ def _deliver(drone, world, registry, coverage, dt):
         drone.queue.pop(0)
         return
     drone.act = f"Delivering to {t.id} (+{len(drone.queue)-1} queued)"
+    drone.task_xy = _inside(t.x, t.y)
+    if getattr(drone, "low_hop", False):
+        hx, hy = _inside(t.x, t.y)
+        if ((hx - drone.x) ** 2 + (hy - drone.y) ** 2) ** 0.5 > config.LOW_HOP_R * 1.2:
+            _end_hop(drone, world)                   # the queue changed under us: climb first
+            return
+        for o in world.drones:                # another drone went low on our way: climb
+            if o is drone or not o.flying:
+                continue
+            if (o.state == "DROP" or getattr(o, "low", False) or getattr(o, "low_hop", False)) and min(
+                    ((o.x - drone.x) ** 2 + (o.y - drone.y) ** 2) ** 0.5,
+                    ((o.x - hx) ** 2 + (o.y - hy) ** 2) ** 0.5) < config.SEP_PLAN:
+                _end_hop(drone, world)
+                return
+        drone.act = f"Low hop to {t.id} at {config.CONFIRM_ALT:.0f} m (+{len(drone.queue)-1} queued)"
     if world.move_toward(drone, *_inside(t.x, t.y), dt):
         # two survivors close together can pull two drones down side by side:
         # only one drone may be low in the same spot, the other waits above
-        busy = next((o for o in world.drones if o is not drone and o.state == "DROP"
+        busy = next((o for o in world.drones if o is not drone and o.flying
+                     and (o.state == "DROP" or getattr(o, "low_hop", False))
                      and ((o.x - drone.x) ** 2 + (o.y - drone.y) ** 2) ** 0.5 < config.SEP_PLAN), None)
         if busy is not None:
+            if getattr(drone, "low_hop", False):
+                _end_hop(drone, world)               # never wait low next to another low drone
+                return
             drone.act = f"Waiting above: {busy.id} is low nearby"
             drone.waiting_on = (busy.id, world.t)     # the low drone must not wait for us
             return
         drone.state = "DROP"
         drone.phase = "CONFIRM"
-        drone.dwell = config.CONFIRM_DWELL + config.DESCEND_TO_CONFIRM_S
+        # after a low hop the drone is already at the confirm height
+        drone.dwell = config.CONFIRM_DWELL + (0.0 if getattr(drone, "low_hop", False)
+                                              else _vt(world, config.DESCEND_TO_CONFIRM_S))
+        drone.low_hop = False
         drone.confirm_misses = 0
         drone.confirm_hits = 0
         t.status = "LEASED"
@@ -185,6 +226,7 @@ def _kit_point(track):
 
 def _finish_task(drone):
     drone.confirm_hits = 0
+    drone.task_xy = None
     if drone.queue:
         drone.queue.pop(0)
     drone.phase = None
@@ -267,7 +309,7 @@ def _drop(drone, world, registry, dt, payload):
         drone.act = f"Lining up drop on {t.id}"
         if not world.move_toward(drone, rx, ry, dt):
             return
-        if config.DESCEND_TO_RELEASE_S > 0:          # descend to the release height
+        if _vt(world, config.DESCEND_TO_RELEASE_S) > 0:   # descend to the release height
             left = getattr(drone, "descend_left", None)
             if left is None:
                 drone.descend_left = config.DESCEND_TO_RELEASE_S
@@ -297,7 +339,12 @@ def _drop(drone, world, registry, dt, payload):
             ev.error_true = world.kit_landed(impact, t)
         drone.pending_event = (ev, impact, jam)
         drone.phase = "VERIFY"
-        drone.dwell = config.VERIFY_DWELL + config.CLIMB_AFTER_DROP_S
+        # next survivor close by and clear: climb only to the confirm height and
+        # hop across low, instead of climbing to cruise and descending again
+        drone.hop_next = not jam and _can_hop(drone, world, registry)
+        drone.climb_s = _vt(world, config.CLIMB_AFTER_DROP_S * (1.0 - energy._frac(config.CONFIRM_ALT))
+                            if drone.hop_next else config.CLIMB_AFTER_DROP_S)
+        drone.dwell = config.VERIFY_DWELL + drone.climb_s
         drone.act = "Releasing payload"
         return
 
@@ -309,7 +356,7 @@ def _drop(drone, world, registry, dt, payload):
     # climbing back to cruise height: only when nobody is passing overhead,
     # and never for longer than HOLD_LOW_MAX_S (a hovering drone above is not
     # "passing"; the altitude layers still keep the climb clear of it)
-    above = _traffic_above(drone, world)
+    above = None if getattr(drone, "hop_next", False) else _traffic_above(drone, world)
     if above is not None:
         if getattr(drone, "hold_low_since", None) is None:
             drone.hold_low_since = world.t
@@ -342,8 +389,19 @@ def _drop(drone, world, registry, dt, payload):
         t.status = outcome
         world._log("rescue", f"{t.id} kit {outcome.lower()} by {drone.id} "
                              f"({ev.nonce}, {drone.kits} kits left)")
+        hop = getattr(drone, "hop_next", False)
+        drone.hop_next = False
         _finish_task(drone)
+        if hop and drone.state == "DELIVER":
+            drone.low_hop = True
+            world._log("energy", f"{drone.id}: low hop to {drone.queue[0]} "
+                                 f"(no climb to cruise and back)")
+        elif hop:
+            drone.climb_left = config.CLIMB_AFTER_DROP_S - drone.climb_s if not getattr(world, "real_altitude", False) else 30.0
         return
+    if getattr(drone, "hop_next", False):         # no hop after all: finish the climb
+        drone.hop_next = False
+        drone.climb_left = config.CLIMB_AFTER_DROP_S - drone.climb_s if not getattr(world, "real_altitude", False) else 30.0
     if jam:                                       # kit still aboard: bay out of service
         if payload:
             payload.mark_unhealthy(drone.id)
@@ -370,21 +428,100 @@ def _drop(drone, world, registry, dt, payload):
 
 def _return(drone, world, dt):
     drone.act = drone.failsafe or "Returning to pad"
+    drone.prelanding = False
+    land_real = getattr(world, "begin_landing", None)
+    if getattr(drone, "landing", False):              # real vehicle: autopilot is landing it
+        drone.act = "Landing"
+        if land_real(drone):
+            _landed(drone, world)
+        return
     target = getattr(drone, "landing_target", None) or config.HOME
     cleared = getattr(drone, "landing_cleared", True)
     if not cleared:
         drone.act = (drone.failsafe or "Returning") + " -- holding for the pad"
-    if world.move_toward(drone, target[0], target[1], dt) and cleared:
+    arrived = world.move_toward(drone, target[0], target[1], dt)
+    if arrived and not cleared and not drone.failsafe and config.PRELAND_ALT:
+        # waiting for the pad: use the wait to descend to PRELAND_ALT at the hold
+        # point (descending draws less than hovering, and the turn on the pad is
+        # shorter by that much, so every drone behind waits less)
+        done = getattr(drone, "preland_s", 0.0)
+        if done < config.DESCEND_TO_CONFIRM_S:
+            drone.preland_s = done + dt
+            drone.prelanding = True
+            drone.act += f", descending to {config.PRELAND_ALT:.0f} m"
+        return
+    if arrived and cleared:
+        if land_real is not None:                     # real vehicle: LAND, wait for touchdown
+            drone.landing = True
+            drone.act = "Landing"
+            if land_real(drone):
+                _landed(drone, world)
+            return
         if config.LAND_S > 0:                         # the descent onto the pad
             left = getattr(drone, "land_left", None)
-            drone.land_left = (config.LAND_S if left is None else left) - dt
+            pre = min(getattr(drone, "preland_s", 0.0), config.DESCEND_TO_CONFIRM_S)
+            drone.land_left = (max(0.0, config.LAND_S - pre) if left is None else left) - dt
             if drone.land_left > 0:
                 drone.act = "Landing"
                 return
-        drone.state = "LANDED"
-        drone.act = "Landed safely"
-        drone.landed_at = (round(drone.x, 2), round(drone.y, 2))
-        world._log("land", f"{drone.id} landed")
+        _landed(drone, world)
+
+
+def _landed(drone, world):
+    drone.state = "LANDED"
+    drone.landing = False
+    drone.act = "Landed safely"
+    drone.landed_at = (round(drone.x, 2), round(drone.y, 2))
+    world._log("land", f"{drone.id} landed")
+
+
+def _vt(world, seconds):
+    """Simulated vertical-leg time. In the simulator the executor waits this long
+    for a climb or descent; a real vehicle (LinkedWorld) reports its altitude
+    and the executor waits for that instead, so these become 0 there (the
+    measured times still feed the battery estimates in brain/energy.py)."""
+    return 0.0 if getattr(world, "real_altitude", False) else seconds
+
+
+def _can_hop(drone, world, registry):
+    """May this drone go to its next queued survivor at the confirm height?
+    Only if it is close (LOW_HOP_R), the straight line stays inside the fence,
+    and no other drone is low near the next survivor."""
+    if config.LOW_HOP_R <= 0 or len(drone.queue) < 2:
+        return False
+    nxt = registry.get(drone.queue[1])
+    if nxt is None or nxt.delivered:
+        return False
+    nx, ny = _inside(nxt.x, nxt.y)
+    if ((nx - drone.x) ** 2 + (ny - drone.y) ** 2) ** 0.5 > config.LOW_HOP_R:
+        return False
+    from brain.safety import outside_fence
+    for k in range(1, 5):
+        f = k / 5.0
+        if outside_fence(drone.x + f * (nx - drone.x), drone.y + f * (ny - drone.y),
+                         margin=config.GEOFENCE_MARGIN + HOVER_KEEP_IN):
+            return False
+    for o in world.drones:
+        if o is drone or not o.flying:
+            continue
+        if (o.state == "DROP" or getattr(o, "low", False) or getattr(o, "low_hop", False)) and \
+                ((o.x - nx) ** 2 + (o.y - ny) ** 2) ** 0.5 < config.SEP_PLAN:
+            return False
+    return True
+
+
+def _end_hop(drone, world=None):
+    """Call off a low hop: climb to cruise height in place, then carry on."""
+    drone.low_hop = False
+    drone.climb_left = (30.0 if getattr(world, "real_altitude", False)
+                        else config.CLIMB_AFTER_DROP_S * energy._frac(config.CONFIRM_ALT))
+    drone.act = "Low hop called off: climbing"
+
+
+def _waiting(drone):
+    """Hovering only because of traffic or the pad (not looking, not dropping)."""
+    a = drone.act or ""
+    return a.startswith(("Holding", "Waiting above")) or "holding for the pad" in a
 
 
 def _prune_queue(drone, registry):

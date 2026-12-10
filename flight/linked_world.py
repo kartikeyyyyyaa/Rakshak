@@ -25,8 +25,10 @@ class LinkedWorld(World):
         super().__init__([], drones, wind=wind, batt_mult=batt_mult,
                          comms=comms, seed=seed)
         self.truth_known = False          # no ground truth on a real mission
+        self.real_altitude = True         # executor waits for reported heights, not leg times
         self.fc, self.alt, self.arrive_tol = fc, alt, arrive_tol
         self._sent = {}
+        self._landing = set()
         # optional hooks wired by fly.py when the hardware provides them:
         #   confirm(drone, track) -> (present, (x, y) | None)   low-altitude re-detection
         #   observe(drone, impact_guess) -> (x, y) | None       kit seen on the ground
@@ -59,6 +61,16 @@ class LinkedWorld(World):
             tel = self.fc.telemetry(d.id)
             d.x, d.y, d.alt = tel.x, tel.y, tel.alt
             d.battery = tel.battery
+            d.on_ground = bool(getattr(tel, "landed", False))
+
+    def begin_landing(self, d):
+        """Command LAND once; True when the autopilot reports the drone down.
+        Until then the drone keeps the pad, so the next one cannot descend
+        into the slot next to it while it is still coming down."""
+        if d.id not in self._landing:
+            self.fc.land(d.id)
+            self._landing.add(d.id)
+        return getattr(d, "on_ground", False)
 
     def target_alt(self, d):
         """Altitude for this drone right now: its cruise layer while searching
@@ -67,6 +79,10 @@ class LinkedWorld(World):
         if d.state == "DROP":
             ph = getattr(d, "phase", None)
             return config.CONFIRM_ALT if ph in (None, "CONFIRM") else config.RELEASE_ALT
+        if d.state == "DELIVER" and getattr(d, "low_hop", False):
+            return config.CONFIRM_ALT          # hop to the next survivor low
+        if d.state == "RTH" and getattr(d, "preland_s", 0.0) > 0:
+            return config.PRELAND_ALT          # waited for the pad at this height
         return self.alt + getattr(d, "alt_layer", 0.0)
 
     def move_toward(self, d, tx, ty, dt):

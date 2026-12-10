@@ -43,7 +43,8 @@ def update_low(drones):
     """After each tick: DROP makes a drone low; it climbs back (low cleared) only
     when no drone at cruise height is within SEP_PLAN horizontally."""
     for d in drones:
-        if d.state == "DROP":
+        if (d.state == "DROP" or getattr(d, "low_hop", False)
+                or getattr(d, "climb_left", 0) > 0):
             d.low = True
         elif getattr(d, "low", False):
             if not d.flying:
@@ -164,8 +165,10 @@ class TrafficManager:
         if self.pad_owner is None and returning:
             # lowest battery margin first (emergencies), then whoever is closest
             def key(d):
-                margin = d.battery - world.battery_to_home(d)
-                return (0 if margin < config.RESERVE else 1, math.hypot(d.x - hx, d.y - hy))
+                # lowest battery margin lands first: every drone's battery plan
+                # (brain/energy.pad_wait_s) assumes this order
+                from brain import energy
+                return (round(energy._margin(world, d), 1), math.hypot(d.x - hx, d.y - hy))
             self.pad_owner = min(returning, key=key).id
         n = len(world.drones)
         for k, d in enumerate(world.drones):
@@ -191,8 +194,9 @@ class TrafficManager:
             if d.battery < world.battery_to_home(d) + 2.0:
                 d.landing_target = (d.x, d.y)
                 d.landing_cleared = True
+                if not (d.failsafe or "").startswith("EMERGENCY LAND"):
+                    world._log("safety", f"{d.id} emergency landing outside the pad")
                 d.failsafe = "EMERGENCY LAND: pad busy, battery critical"
-                world._log("safety", f"{d.id} emergency landing outside the pad")
 
     def summary(self):
         return {"conflicts_predicted": self.conflicts,

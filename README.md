@@ -51,6 +51,11 @@ own and leaves geotags and the report in `runs/<date-time>/`. Checklist: [docs/M
 python tools/mission_day.py --connect COM5,COM6,COM7 --mission missions/<organiser file>.plan --cells 4 --capacity 5200
 ```
 
+Battery planning uses `hardware/flight_profile.json` (real speed, drain per flight phase, leg times),
+made from a test flight with `python -m fieldtest.flight_log <logs>.BIN --profile hardware/flight_profile.json`.
+Best cruise speed for battery: `python tools/optimal_speed.py` (estimate), confirmed by the speed sweep
+in `fieldtest/README.md`.
+
 ## Field test day
 
 `fieldtest/` turns a day at the test ground into the numbers `config.py` still estimates
@@ -168,7 +173,7 @@ Simulator, 20 seeds per scenario (`python evaluate.py --seeds 20`). Score is NID
 | Storm (wind 0.85, 1.6x drain) | 67 % | 323 | 0.58 m | 0 | 9.6 m |
 
 The simulator compresses battery life to about 2.7 min, so storm and NIDAR max run out of battery on
-purpose. Real-time timings are in the strategy study (3 drones, 10 ha: 7:50 mean, 8:24 worst).
+purpose. Real-time timings are in the strategy study (3 drones, 10 ha: 7:08 mean, 7:48 worst).
 ArduPilot SITL results are in `evidence/` and summarised in [SUBMISSION.md](SUBMISSION.md).
 
 ## Build phases

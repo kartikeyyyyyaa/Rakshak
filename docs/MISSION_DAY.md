@@ -22,7 +22,12 @@ is a checklist. Times are for a 3-drone fleet with a practised crew.
    (link, `--bay-pin`, `--video-to`, camera calibration `--calib`). Both services
    (`rakshak-perception@auto-D1`, `rakshak-agent@D1`) start on boot by themselves.
 4. Same model on all three Pis (pre-flight compares the checksums).
-5. Charge packs, load 4 kits per magazine (the bay switch must click once per kit).
+5. **Flight profile** (battery planning): from a test flight's logs,
+   `python -m fieldtest.flight_log D1.BIN D2.BIN D3.BIN --capacity-mah 5200 --profile hardware/flight_profile.json`.
+   `fly.py` loads it automatically. It holds the real speed, cruise drain, power per flight phase and
+   leg times, and makes drones land above the Pixhawk's 25 % low-battery RTL. Without it the brain plans
+   with simulator numbers and prints a WARNING at launch.
+6. Charge packs, load 4 kits per magazine (the bay switch must click once per kit).
 
 ## At the field (T-30 min)
 
@@ -71,7 +76,7 @@ Useful options: `--link udp` (team Wi-Fi instead of the radios), `--gcs 0` (no G
 | Anything unsafe | GCS **ABORT** | all drones land where they are |
 | Laptop / brain crashes, Ctrl+C | nothing | brain heartbeat stops -> every Pixhawk's GCS failsafe RTLs |
 | Telemetry radio lost | nothing | same GCS failsafe -> RTL |
-| Low battery | nothing | brain sends it home first; Pixhawk battery failsafe is the backstop |
+| Low battery | nothing | brain sends it home in time to land with the reserve (it counts the landing and the pad queue); Pixhawk battery failsafe is the backstop |
 | Safety pilot needs control | switch the RC out of GUIDED (e.g. LOITER) | Pixhawk follows the RC; ArduPilot ignores the brain's position targets outside GUIDED |
 
 ## After landing
@@ -86,5 +91,6 @@ Same command against three simulated Pixhawks (see `evidence/agent_mission_sitl_
 
 ```bash
 python tools/mission_day.py --connect tcp:127.0.0.1:5760,tcp:127.0.0.1:5770,tcp:127.0.0.1:5780 \
-    --mission missions/sample_flood_zone.plan --cells 3 --capacity 20000 --yes
+    --mission missions/sample_flood_zone.plan --cells 3 --capacity 20000 --yes \
+    --profile hardware/flight_profile_sitl.json
 ```

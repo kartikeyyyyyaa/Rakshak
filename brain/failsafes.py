@@ -123,7 +123,8 @@ def trigger(monitor, world, name):
         target = next((d for d in world.drones if d.state == "SWEEP"), None)
         target = target or next((d for d in world.drones if d.flying), None)
         if target:
-            target.battery = world.battery_to_home(target) + config.RESERVE - 1
+            from brain import energy
+            target.battery = energy.need_home(world, target) - 1
     elif name == "GEOFENCE":
         for d in world.drones:            # shove a drone toward the edge
             if d.flying:

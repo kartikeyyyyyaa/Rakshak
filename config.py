@@ -21,8 +21,17 @@ DETECT_PROB = 0.92       # per-step chance of detecting an in-range survivor
 DUMMY_PENALTY = 0.85     # dummies are harder (no motion / thermal cue)
 
 # --- Energy --------------------------------------------------------------
-DRAIN_BASE = 0.62        # battery %/s while flying, calm, 1x drain
-RESERVE = 9.0            # % battery kept as a safety margin for return
+DRAIN_BASE = 0.62        # battery %/s in level cruise at SPEED, calm, 1x drain
+RESERVE = 6.0            # % battery still in the pack on the pad (was a flat 9 % margin)
+RETURN_MARGIN = 0.15     # + this share of the estimated trip home (estimate error, gusts):
+                         # need = trip x 1.15 + RESERVE, so the margin grows with distance
+FC_LOW_PCT = 25.0        # Pixhawk low-battery failsafe (BATT_LOW_MAH, tools/fc_setup.py). On real
+                         # flights the brain's RESERVE defaults to this + 3, so the brain always
+                         # brings a drone home before the autopilot's own RTL takes over
+# Power by flight phase, relative to cruise (brain/energy.py). Default: median of our
+# three ArduPilot SITL logs (cruise 30.9 A, hover 28.8 A, climb 31.9 A, descend 27.6 A).
+# Replace with the real drone's: python -m fieldtest.flight_log <log>.BIN
+PHASE_POWER = dict(cruise=1.0, hover=0.933, climb=1.033, descend=0.895)
 
 # --- Coverage ------------------------------------------------------------
 GRID_N = 22              # coverage grid cells per axis
@@ -135,5 +144,9 @@ LEASE_BASE_S = 60.0
 LEASE_TRAVEL_FACTOR = 2.0
 LEASE_DROP_S = 120.0
 LEASE_COOLDOWN_S = 30.0
+LOW_HOP_R = 60.0             # m; next survivor this close -> fly there at the confirm height
+                             # instead of climbing to cruise and back (0 = off; set 0 if the
+                             # field has obstacles near CONFIRM_ALT)
+PRELAND_ALT = 15.0           # m; drones waiting for the pad descend to this at their hold point (None = off)
 HOLD_LOW_MAX_S = 15.0        # a low drone waits at most this long for traffic above to pass
 AGENT_PORT = 14670           # ground port for drone agent fixes over UDP (+10 per drone)

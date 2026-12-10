@@ -1,0 +1,9 @@
+  [differs     ] BATT_FS_VOLTSRC    has 0 want 1  -- low-voltage failsafe on sag-compensated voltage: a hard climb with a loaded pack must not trigger a false low-battery RTL
+  set BATT_FS_VOLTSRC = 1
+== D1 (after writing): 41 ok, 0 to fix
+  [differs     ] BATT_FS_VOLTSRC    has 0 want 1  -- low-voltage failsafe on sag-compensated voltage: a hard climb with a loaded pack must not trigger a false low-battery RTL
+  set BATT_FS_VOLTSRC = 1
+== D3 (after writing): 41 ok, 0 to fix
+  [differs     ] BATT_FS_VOLTSRC    has 0 want 1  -- low-voltage failsafe on sag-compensated voltage: a hard climb with a loaded pack must not trigger a false low-battery RTL
+  set BATT_FS_VOLTSRC = 1
+== D2 (after writing): 41 ok, 0 to fix

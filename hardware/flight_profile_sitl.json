@@ -1,0 +1,15 @@
+{
+ "DESCEND_TO_CONFIRM_S": 16.2,
+ "DESCEND_TO_RELEASE_S": 6.8,
+ "CLIMB_AFTER_DROP_S": 14.5,
+ "LAND_S": 39.1,
+ "SPEED": 9.8,
+ "DRAIN_BASE": 0.2606,
+ "PHASE_POWER": {
+  "cruise": 1.0,
+  "hover": 0.933,
+  "climb": 1.032,
+  "descend": 0.895
+ },
+ "source": "ArduPilot SITL logs, evidence/flight_log_sitl_2026-12-09 (SITL battery model: NOT a real pack)"
+}

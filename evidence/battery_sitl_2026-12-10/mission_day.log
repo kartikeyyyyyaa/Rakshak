@@ -1,0 +1,6 @@
+18:17:24  run folder /tmp/sb/run
+18:17:24  pre-flight checks
+18:17:55  pre-flight: GO
+18:17:55  LAUNCH: the mission is autonomous from here. GCS: ABORT / RECALL only
+18:23:44  fly.py exited with 0 after 349 s
+18:23:44  report: complete, 8 kits delivered, coverage 100 %, 10 geotags, 328.6 s

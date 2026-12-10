@@ -159,6 +159,27 @@ def phase(spd, vz):
     return "transition"
 
 
+def speed_sweep(samples, min_n=15):
+    """Current vs speed in level cruise, 1 m/s bins. With passes flown at
+    several speeds this finds the best-range speed (least amps per m/s, i.e.
+    least charge per metre) from the drone's own current sensor."""
+    bins = {}
+    for v, c in samples:
+        if c is None or c <= 0 or v < 3.0:
+            continue
+        bins.setdefault(int(round(v)), []).append(c)
+    rows = [dict(speed=k, n=len(cs), amps=round(sum(cs) / len(cs), 2),
+                 mah_per_km=round(sum(cs) / len(cs) / k * 1000 / 3.6, 1))
+            for k, cs in sorted(bins.items()) if len(cs) >= min_n]
+    if len(rows) < 3:
+        return None
+    b = min(rows, key=lambda r: r["mah_per_km"])
+    edge = b["speed"] in (rows[0]["speed"], rows[-1]["speed"])
+    return dict(bins=rows, best_range_speed=b["speed"], at_edge=edge,
+                note=("best is at the edge of the speeds flown: fly faster/slower passes too"
+                      if edge else "best-range speed inside the speeds flown"))
+
+
 def leg_time(alt, frm, to, tol=1.5, hold_s=None):
     """Measured durations of every pass from height `frm` to `to`: the clock
     starts when the drone last leaves the `frm` band and stops when it
@@ -264,6 +285,7 @@ def analyse(path, capacity_mah=None):
 
     # phases: speed, current per phase
     ph = {}
+    level = []                                   # (speed, current) in level cruise
     for t, spd, vz in s["spd"]:
         if not any(a <= t <= b for a, b in flights):
             continue
@@ -274,6 +296,11 @@ def analyse(path, capacity_mah=None):
         c = _interp(s["cur"], t)
         if c is not None:
             d["cur"].append(c)
+            if p == "cruise" and (vz is None or abs(vz) < 0.3):
+                level.append((spd, c))
+    sweep = speed_sweep(level)
+    if sweep:
+        res["speed_sweep"] = sweep
     phases = {}
     for p, d in ph.items():
         row = dict(share_pct=round(100.0 * d["n"] / max(1, sum(x["n"] for x in ph.values())), 1),
@@ -367,6 +394,10 @@ def advice(r):
     cs = r.get("cruise_speed")
     if cs:
         out.append(f"SPEED = {cs['median']}  # median cruise ground speed (now {config.SPEED})")
+    sw = r.get("speed_sweep")
+    if sw:
+        out.append(f"best-range speed {sw['best_range_speed']} m/s from the speed sweep ({sw['note']}): "
+                   f"python tools/fc_setup.py --speed {sw['best_range_speed']} --write")
     v = r.get("vibration")
     if v and (v["max"] > 30 or v["clips"] > 0):
         out.append(f"WARNING vibration max {v['max']} m/s/s, {v['clips']} clips: fix mounting "
@@ -392,6 +423,12 @@ def markdown(results):
             L += ["", "| phase | share % | mean speed m/s | mean current A |", "|---|---|---|---|"]
             for p, v in sorted(r["phases"].items()):
                 L.append(f"| {p} | {v['share_pct']} | {v['mean_speed']} | {v.get('mean_current_a', '')} |")
+        sw = r.get("speed_sweep")
+        if sw:
+            L += ["", f"Speed sweep (level cruise): best range {sw['best_range_speed']} m/s -- {sw['note']}.", "",
+                  "| speed m/s | samples | current A | mAh per km |", "|---|---|---|---|"]
+            for b in sw["bins"]:
+                L.append(f"| {b['speed']} | {b['n']} | {b['amps']} | {b['mah_per_km']} |")
         L += ["", f"Climb {r['vertical'].get('climb_mps')} m/s, descent "
                   f"{r['vertical'].get('descent_mps')} m/s.", "",
               "| leg | from m | to m | measured s | from rates s | config now |", "|---|---|---|---|---|---|"]
@@ -415,12 +452,19 @@ def main(argv=None):
     ap.add_argument("--capacity-mah", type=float, default=None,
                     help="pack capacity; gives drain from mAh used, more reliable than RemPct")
     ap.add_argument("--out", default=None)
+    ap.add_argument("--profile", metavar="JSON",
+                    help="write the flight profile fly.py plans with (speed, cruise drain, "
+                         "phase power, leg times), e.g. hardware/flight_profile.json")
     a = ap.parse_args(argv)
     results = [analyse(p, a.capacity_mah) for p in a.logs]
     L = markdown(results)
     print("\n".join(L))
     out = a.out or os.path.dirname(os.path.abspath(a.logs[0]))
     print("wrote", *write_outputs(out, "flight_log", results, L))
+    if a.profile:
+        from flight import profile
+        prof = profile.from_logs(results)
+        print("wrote", profile.save(prof, a.profile), "--", profile.describe(prof))
     return results
 
 

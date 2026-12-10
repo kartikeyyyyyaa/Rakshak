@@ -40,8 +40,10 @@ def approve_target(drone, world, x, y):
     if outside_fence(x, y, margin=config.GEOFENCE_MARGIN):
         return False, "target outside geofence"
     from sim.world import dist
-    leg = dist(drone.x, drone.y, x, y) + dist(x, y, config.HOME[0], config.HOME[1])
-    need = (leg / config.SPEED) * world.drain_rate() + config.RESERVE
+    from brain import energy
+    need = (energy.cruise_cost(world, drone, dist(drone.x, drone.y, x, y))
+            + energy.climb_out_s(drone) * energy.rate(world, drone, "climb")
+            + energy.with_reserve(energy.home_cost(world, drone, frm=(x, y))))
     if world.drain_rate() and drone.battery < need:
         return False, "not enough battery for target + return"
     return True, ""
@@ -73,7 +75,14 @@ def supervise(drone, world):
         return True
 
     # battery reserve: can we still get home?
-    if drone.state != "RTH" and drone.battery < world.battery_to_home(drone) + config.RESERVE:
+    from brain import energy
+    if drone.state != "RTH" and world.drain_rate() and drone.battery < energy.need_home(world, drone):
+        # a delivery already under way is finished first if doing it and then
+        # flying home still leaves the full margin and reserve
+        task = getattr(drone, "task_xy", None)
+        if (drone.state in ("DELIVER", "DROP") and task is not None
+                and drone.battery >= energy.finish_and_home(world, drone, task)):
+            return True
         _free(drone)
         drone.state = "RTH"
         drone.failsafe = "LOW BATTERY: returning"

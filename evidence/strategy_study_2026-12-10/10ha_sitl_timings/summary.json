@@ -1,0 +1,80 @@
+[
+  {
+    "strategy": "S1",
+    "label": "3 all-rounders (search + deliver), 4/4/4 kits",
+    "mission_s": 428.5,
+    "mission_s_worst": 467.5,
+    "last_kit_s": 278.3,
+    "all_found_s": 219.4,
+    "rescued": 10,
+    "all_rescued_pct": 100,
+    "fast_bonus_pct": 100,
+    "score": 595.1,
+    "min_batt": 43.6
+  },
+  {
+    "strategy": "S2",
+    "label": "2 scouts + 1 delivery drone (12 kits)",
+    "mission_s": 346.6,
+    "mission_s_worst": 349.5,
+    "last_kit_s": 195.5,
+    "all_found_s": 126.9,
+    "rescued": 4.2,
+    "all_rescued_pct": 0,
+    "fast_bonus_pct": 0,
+    "score": 481.3,
+    "min_batt": 32.7
+  },
+  {
+    "strategy": "S3",
+    "label": "1 scout + 2 delivery drones (6/6 kits)",
+    "mission_s": 547.8,
+    "mission_s_worst": 562.8,
+    "last_kit_s": 341.5,
+    "all_found_s": 282.8,
+    "rescued": 9.85,
+    "all_rescued_pct": 85,
+    "fast_bonus_pct": 85,
+    "score": 592.8,
+    "min_batt": 26.9
+  },
+  {
+    "strategy": "S4",
+    "label": "3 all-rounders, search everything first, then deliver",
+    "mission_s": 430.3,
+    "mission_s_worst": 476.0,
+    "last_kit_s": 317.3,
+    "all_found_s": 83.9,
+    "rescued": 10,
+    "all_rescued_pct": 100,
+    "fast_bonus_pct": 100,
+    "score": 592.0,
+    "min_batt": 43.0
+  },
+  {
+    "strategy": "S5",
+    "label": "2 all-rounders + 1 delivery drone, 4/4/4 kits",
+    "mission_s": 497.9,
+    "mission_s_worst": 552.8,
+    "last_kit_s": 359.1,
+    "all_found_s": 288.4,
+    "rescued": 10,
+    "all_rescued_pct": 100,
+    "fast_bonus_pct": 100,
+    "score": 588.4,
+    "min_batt": 35.0
+  },
+  {
+    "strategy": "S6",
+    "label": "3 all-rounders, each finishes its own lanes, then delivers",
+    "mission_s": 453.3,
+    "mission_s_worst": 505.1,
+    "last_kit_s": 303.1,
+    "all_found_s": 83.9,
+    "rescued": 10,
+    "all_rescued_pct": 100,
+    "fast_bonus_pct": 100,
+    "score": 593.4,
+    "min_batt": 38.7
+  }
+]
