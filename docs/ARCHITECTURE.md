@@ -1,5 +1,7 @@
 # RakshakX architecture
 
+File-by-file map of what calls what, and where to change common things: [CODE_MAP.md](CODE_MAP.md).
+
 Three drones search a flooded area. They find people, confirm each one from low height, and drop a
 200 g survival kit next to them. One operator watches a single ground station. Two repositories work
 together:
