@@ -103,7 +103,7 @@ def on_page(c, doc):
     c.saveState()
     c.setFont("Body", 8.5)
     c.setFillColor(INK2)
-    c.drawString(MARGIN, 10 * mm, "RakshakX · NIDAR RescueSwarm · drone brain: before vs after · 10 Dec 2026")
+    c.drawString(MARGIN, 10 * mm, "RakshakX · NIDAR RescueSwarm · drone brain: before vs after · 11 Dec 2026")
     c.drawRightString(W_PAGE - MARGIN, 10 * mm, f"{doc.page}")
     c.setStrokeColor(RULE)
     c.line(MARGIN, 13 * mm, W_PAGE - MARGIN, 13 * mm)
@@ -126,7 +126,7 @@ def build(out):
 
     doc = BaseDocTemplate(out, pagesize=A4, leftMargin=MARGIN, rightMargin=MARGIN, topMargin=17 * mm,
                           bottomMargin=19 * mm, title="RakshakX drone brain: before vs after development",
-                          author="RakshakX team", subject="NIDAR RescueSwarm progress report, 10 Dec 2026")
+                          author="RakshakX team", subject="NIDAR RescueSwarm progress report, 11 Dec 2026")
     frame = Frame(MARGIN, 19 * mm, CONTENT_W, H_PAGE - 36 * mm, id="f", leftPadding=0, rightPadding=0,
                   topPadding=0, bottomPadding=0)
     doc.addPageTemplates([PageTemplate("cover", [frame], onPage=on_cover),
@@ -138,9 +138,9 @@ def build(out):
           P("Drone brain: before vs after", "title"),
           P("What changed since the first Rakshak commit, what was added, why the detector needs more "
             "training data, where we stand, and the remaining work by category", "sub"),
-          P("10 December 2026 · the day before the drone-brain code submission (11 Dec)", "small"),
+          P("11 December 2026 · drone-brain code submission due 13 Dec", "small"),
           Spacer(1, 8 * mm)]
-    S.append(kpis([("3,093 → 11,534", "lines of Python (non-blank)"), ("37 → 172", "automated tests, all passing"),
+    S.append(kpis([("3,093 → 12,491", "lines of Python (non-blank)"), ("37 → 188", "automated tests, all passing"),
                    ("11 → 21", "brain modules"),
                    (f"{sc['counts'].get('Validated', 0)} / {sc['total']}", "checklist items validated in tests, sim or SITL")]))
     S += [Spacer(1, 7 * mm), P("Summary", "h1")]
@@ -166,6 +166,12 @@ def build(out):
         "live video forwarding are in; one command (<font name='Mono' size='8.5'>tools/mission_day.py</font>) "
         "runs the pre-flight GO/NO-GO and launches on the operator's GO. In SITL it refused a NO-GO, then flew "
         "3 autopilots through the drone agents: 8 of 8 people kitted, no camera frame lost.",
+        "<b>11 Dec:</b> real drone flood footage (Pexels, Punjab boat rescue) ran through the whole stack on 3 SITL "
+        "autopilots and found 7 bugs, all fixed. The kit is now dropped from the height worth the most "
+        "(expected NIDAR points vs time, wind-aware) and from wherever the drone can get to when 4 m is out of "
+        "reach (SITL: 8 of 8 kitted in 2 m/s wind). Two new labelled test sets (haze, rain, evening, glare, "
+        "motion blur, 34 / 46 m) showed motion blur cuts the detector's recall from 0.21 to 0.04, so 25 % of "
+        "training tiles now get weather effects.",
         "<b>Remaining work</b> is outside the brain code: detector training (the last software step), "
         "hardware, calibration and field tests (section 7).",
     ])
@@ -176,10 +182,10 @@ def build(out):
     S.append(P("Both versions measured the same way: Python files outside results, traces and evidence; lines "
                "counted without blanks or comments; tests counted as <font name='Mono' size='8.5'>test_*</font> methods."))
     S.append(table([
-        ["", "Before (0109e63)", "After (10 Dec)", "Change"],
-        ["Python files", "41", "95", "+54"],
-        ["Lines of Python", "3,093", "11,534", "×3.7"],
-        ["Automated tests", "37", "172", "+135 (all pass)"],
+        ["", "Before (0109e63)", "After (11 Dec)", "Change"],
+        ["Python files", "41", "100", "+59"],
+        ["Lines of Python", "3,093", "12,491", "×4.0"],
+        ["Automated tests", "37", "188", "+151 (all pass)"],
         ["Brain modules (brain/)", "11", "21", "+10 new"],
         ["Folders", "brain, detector, flight, sim, tests, train",
          "+ mission, gcs, tools, fieldtest, hardware, deploy, missions, evidence", "+8"],
@@ -385,7 +391,7 @@ def build(out):
     S += fig("/home/claude/report/fig/status.png")
     S.append(table([
         ["Area", "State"],
-        ["Brain software (planning, swarm, delivery, safety, traffic)", "Code complete for submission; 172 tests; validated in sim and SITL"],
+        ["Brain software (planning, swarm, delivery, safety, traffic)", "Code complete for submission; 188 tests; validated in sim and SITL"],
         ["On-drone agent and mission-day launch", "Validated in SITL with 3 autopilots; Pi hardware run pending"],
         ["Mission input, geofence, ground station", "Built; fence validated in SITL; ground station run with simulated drones only"],
         ["Perception pipeline (camera model, tiling, UDP link)", "Built and tested end to end with a video"],
