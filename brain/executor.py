@@ -24,7 +24,7 @@ v2 -- DROP is a closed loop with three phases (drone.phase):
 
 import config
 from brain.coverage import CELL  # noqa: F401  (kept for callers importing it here)
-from brain import drop_model, energy
+from brain import drop_model, energy, release_height
 from brain.payload import ReleaseEvent, DELIVERED, UNVERIFIED, FAILED
 
 
@@ -254,6 +254,8 @@ def _finish_task(drone):
         drone.queue.pop(0)
     drone.phase = None
     drone.release = None
+    drone.release_h = None
+    drone.surface_rel = 0.0
     drone.state = "DELIVER" if drone.queue else "SWEEP"
 
 
@@ -323,23 +325,48 @@ def _drop(drone, world, registry, dt, payload):
                 return
         wind = world.wind_estimate()
         t.aim = (t.x, t.y)        # frozen: later sightings may nudge t.x/t.y, the kit stays put
-        drone.release = _inside(*drop_model.release_point(t.x, t.y, config.RELEASE_ALT, wind=wind))
+        # we are hovering over the survivor: a downward rangefinder (if fitted)
+        # tells where the surface is, so release heights are measured from it
+        surf = world.surface_alt(drone) if hasattr(world, "surface_alt") else None
+        drone.surface_rel = surf if surf is not None else 0.0
+        ws = world.wind_sigma() if hasattr(world, "wind_sigma") else None
+        ch = release_height.choose(wind=wind, wind_sigma=ws)
+        drone.release_h = ch.height
+        drone.release = _inside(*drop_model.release_point(t.x, t.y, ch.height, wind=wind))
+        if config.RELEASE_ADAPTIVE:
+            world._log("drop", f"{drone.id}: {t.id} release from {ch.height:.1f} m -- {ch.reason}")
         drone.phase = "RELEASE"
         return
 
     if phase == "RELEASE":
+        h = getattr(drone, "release_h", None) or config.RELEASE_ALT
+        # cannot get that low here (tree / roof under the drone, or a stalled
+        # descent): release from the height we can reach, re-aimed for it
+        blocked = world.descent_blocked(drone) if hasattr(world, "descent_blocked") else None
+        if blocked is not None and blocked > h + 0.5:
+            wind = world.wind_estimate()
+            ws = world.wind_sigma() if hasattr(world, "wind_sigma") else None
+            h = drone.release_h = round(blocked, 1)
+            ax, ay = _kit_point(t)
+            drone.release = _inside(*drop_model.release_point(ax, ay, h, wind=wind))
+            p = release_height.expected_points(h, wind, ws)
+            world._log("drop", f"{drone.id}: cannot get below {h:.1f} m at {t.id} -- releasing "
+                               f"from there, re-aimed ({p:.1f} of 20 pts expected)")
         rx, ry = drone.release
-        drone.act = f"Lining up drop on {t.id}"
+        drone.act = f"Lining up drop on {t.id} ({h:.1f} m)"
         if not world.move_toward(drone, rx, ry, dt):
             return
-        if _vt(world, config.DESCEND_TO_RELEASE_S) > 0:   # descend to the release height
+        down_s = config.DESCEND_TO_RELEASE_S * _down_frac(h)
+        if _vt(world, down_s) > 0:                        # descend to the release height
             left = getattr(drone, "descend_left", None)
             if left is None:
-                drone.descend_left = config.DESCEND_TO_RELEASE_S
+                drone.descend_left = down_s
             drone.descend_left -= dt
             if drone.descend_left > 0:
                 return
             drone.descend_left = None
+        if getattr(world, "real_altitude", False):     # what the autopilot says, not the plan
+            h = round(drone.alt - (getattr(drone, "surface_rel", 0.0) or 0.0), 1)
         nonce = payload.new_nonce(drone.id) if payload else f"{drone.id}@{world.t:.1f}"
         # Real drones: the magazine switch count (flight/drone_agent.py) is read again at
         # VERIFY; until then assume the kit left. Simulation: a dice roll per release.
@@ -350,6 +377,7 @@ def _drop(drone, world, registry, dt, payload):
         ev = ReleaseEvent(nonce=nonce, drone=drone.id, track=t.id, t=round(world.t, 2),
                           target=(round(t.x, 2), round(t.y, 2)),
                           release_at=(round(drone.x, 2), round(drone.y, 2)),
+                          release_h=h,
                           predicted=(round(t.x, 2), round(t.y, 2)))
         if payload and not payload.record_release(ev, kit_left_bay=not jam):
             world._log("payload", f"{drone.id}: duplicate release {nonce} ignored")
@@ -365,10 +393,11 @@ def _drop(drone, world, registry, dt, payload):
         # next survivor close by and clear: climb only to the confirm height and
         # hop across low, instead of climbing to cruise and descending again
         drone.hop_next = not jam and _can_hop(drone, world, registry)
-        drone.climb_s = _vt(world, config.CLIMB_AFTER_DROP_S * (1.0 - energy._frac(config.CONFIRM_ALT))
-                            if drone.hop_next else config.CLIMB_AFTER_DROP_S)
+        up = energy._frac(h)              # share of the release->cruise climb from this height
+        drone.climb_s = _vt(world, config.CLIMB_AFTER_DROP_S * max(0.0, up - energy._frac(config.CONFIRM_ALT))
+                            if drone.hop_next else config.CLIMB_AFTER_DROP_S * up)
         drone.dwell = config.VERIFY_DWELL + drone.climb_s
-        drone.act = "Releasing payload"
+        drone.act = f"Releasing payload from {h:.1f} m"
         return
 
     # VERIFY
@@ -496,6 +525,12 @@ def _landed(drone, world):
     drone.act = "Landed safely"
     drone.landed_at = (round(drone.x, 2), round(drone.y, 2))
     world._log("land", f"{drone.id} landed")
+
+
+def _down_frac(h):
+    """Share of the confirm->RELEASE_ALT descent needed to reach height h."""
+    span = max(0.5, config.CONFIRM_ALT - config.RELEASE_ALT)
+    return max(0.0, min(1.0, (config.CONFIRM_ALT - h) / span))
 
 
 def _vt(world, seconds):

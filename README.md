@@ -54,6 +54,9 @@ python tools/mission_day.py --connect COM5,COM6,COM7 --mission missions/<organis
 Real footage: `tools/footage_view.py` (what the detector sees in any video) and `tools/footage_mission.py`
 (the whole system on recorded footage): see [docs/FOOTAGE_TEST.md](docs/FOOTAGE_TEST.md).
 
+Release height: the kit is dropped from the height worth the most (expected points vs time, wind-aware),
+and from wherever the drone can get to when 4 m is out of reach: [docs/RELEASE_HEIGHT.md](docs/RELEASE_HEIGHT.md).
+
 Battery planning uses `hardware/flight_profile.json` (real speed, drain per flight phase, leg times),
 made from a test flight with `python -m fieldtest.flight_log <logs>.BIN --profile hardware/flight_profile.json`.
 Best cruise speed for battery: `python tools/optimal_speed.py` (estimate), confirmed by the speed sweep

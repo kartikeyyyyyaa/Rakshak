@@ -38,6 +38,7 @@ class ReleaseEvent:
     error_est: float = None    # m, observed impact vs target (what we can know)
     error_true: float = None   # m, sim only: impact vs the real person
     reason: str = ""
+    release_h: float = None    # m above the surface the kit was released from
 
 
 @dataclass

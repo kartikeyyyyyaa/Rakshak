@@ -1,0 +1,172 @@
+{
+ "seeds": 30,
+ "study": {
+  "SPEED": 10.0,
+  "DRAIN_BASE": 0.111,
+  "RESERVE": 28.0,
+  "DETECT": 26.0,
+  "MISSION_SOFT_LIMIT": 1500.0,
+  "LANE_FACTOR": 1.6,
+  "MAX_TIME": 1800,
+  "DESCEND_TO_CONFIRM_S": 12.5,
+  "DESCEND_TO_RELEASE_S": 7.3,
+  "CLIMB_AFTER_DROP_S": 14.4,
+  "LAND_S": 15.0
+ },
+ "results": [
+  {
+   "wind_ms": 0.3,
+   "case": "fixed 4 m",
+   "mission_s": 346.44,
+   "kit_points": 196.6,
+   "rescued": 10,
+   "mean_release_h": 4.0,
+   "mean_kit_err_m": 0.54,
+   "blocked_per_mission": 0,
+   "all_rescued_pct": 100
+  },
+  {
+   "wind_ms": 0.3,
+   "case": "adaptive (DROP_TIME_VALUE 0.03)",
+   "mission_s": 335.91,
+   "kit_points": 195.2,
+   "rescued": 10,
+   "mean_release_h": 6.08,
+   "mean_kit_err_m": 0.54,
+   "blocked_per_mission": 0,
+   "all_rescued_pct": 100
+  },
+  {
+   "wind_ms": 0.3,
+   "case": "adaptive, time-hungry (0.1)",
+   "mission_s": 325.02,
+   "kit_points": 192.8,
+   "rescued": 10,
+   "mean_release_h": 9.68,
+   "mean_kit_err_m": 0.6,
+   "blocked_per_mission": 0,
+   "all_rescued_pct": 100
+  },
+  {
+   "wind_ms": 1.8,
+   "case": "fixed 4 m",
+   "mission_s": 361.23,
+   "kit_points": 195.8,
+   "rescued": 10,
+   "mean_release_h": 4.0,
+   "mean_kit_err_m": 0.55,
+   "blocked_per_mission": 0,
+   "all_rescued_pct": 100
+  },
+  {
+   "wind_ms": 1.8,
+   "case": "adaptive (DROP_TIME_VALUE 0.03)",
+   "mission_s": 352.76,
+   "kit_points": 194.8,
+   "rescued": 10,
+   "mean_release_h": 5.04,
+   "mean_kit_err_m": 0.58,
+   "blocked_per_mission": 0,
+   "all_rescued_pct": 100
+  },
+  {
+   "wind_ms": 1.8,
+   "case": "adaptive, time-hungry (0.1)",
+   "mission_s": 343.59,
+   "kit_points": 194.2,
+   "rescued": 10,
+   "mean_release_h": 7.69,
+   "mean_kit_err_m": 0.56,
+   "blocked_per_mission": 0,
+   "all_rescued_pct": 100
+  },
+  {
+   "wind_ms": 3.6,
+   "case": "fixed 4 m",
+   "mission_s": 368.43,
+   "kit_points": 193.93,
+   "rescued": 9.97,
+   "mean_release_h": 4.0,
+   "mean_kit_err_m": 0.57,
+   "blocked_per_mission": 0,
+   "all_rescued_pct": 97
+  },
+  {
+   "wind_ms": 3.6,
+   "case": "adaptive (DROP_TIME_VALUE 0.03)",
+   "mission_s": 371.62,
+   "kit_points": 193.13,
+   "rescued": 9.97,
+   "mean_release_h": 4.02,
+   "mean_kit_err_m": 0.57,
+   "blocked_per_mission": 0,
+   "all_rescued_pct": 97
+  },
+  {
+   "wind_ms": 3.6,
+   "case": "adaptive, time-hungry (0.1)",
+   "mission_s": 372.11,
+   "kit_points": 193.2,
+   "rescued": 10,
+   "mean_release_h": 5.37,
+   "mean_kit_err_m": 0.58,
+   "blocked_per_mission": 0,
+   "all_rescued_pct": 100
+  },
+  {
+   "wind_ms": 5.4,
+   "case": "fixed 4 m",
+   "mission_s": 384.78,
+   "kit_points": 186.47,
+   "rescued": 9.53,
+   "mean_release_h": 4.0,
+   "mean_kit_err_m": 0.56,
+   "blocked_per_mission": 0,
+   "all_rescued_pct": 63
+  },
+  {
+   "wind_ms": 5.4,
+   "case": "adaptive (DROP_TIME_VALUE 0.03)",
+   "mission_s": 384.78,
+   "kit_points": 186.47,
+   "rescued": 9.53,
+   "mean_release_h": 4.0,
+   "mean_kit_err_m": 0.56,
+   "blocked_per_mission": 0,
+   "all_rescued_pct": 63
+  },
+  {
+   "wind_ms": 5.4,
+   "case": "adaptive, time-hungry (0.1)",
+   "mission_s": 382.1,
+   "kit_points": 183.67,
+   "rescued": 9.43,
+   "mean_release_h": 4.15,
+   "mean_kit_err_m": 0.59,
+   "blocked_per_mission": 0,
+   "all_rescued_pct": 50
+  },
+  {
+   "wind_ms": 1.8,
+   "case": "fixed 4 m, trees over 30 % of drop spots (+ new cannot-reach fallback)",
+   "mission_s": 351.68,
+   "kit_points": 196.6,
+   "rescued": 10,
+   "mean_release_h": 6.05,
+   "mean_kit_err_m": 0.54,
+   "blocked_per_mission": 2.97,
+   "all_rescued_pct": 100
+  },
+  {
+   "wind_ms": 1.8,
+   "case": "adaptive, trees over 30 % of drop spots",
+   "mission_s": 347.62,
+   "kit_points": 195.2,
+   "rescued": 10,
+   "mean_release_h": 6.75,
+   "mean_kit_err_m": 0.57,
+   "blocked_per_mission": 2.97,
+   "all_rescued_pct": 100
+  }
+ ]
+}

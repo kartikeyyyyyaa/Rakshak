@@ -21,6 +21,8 @@ flight/FLIGHT.md before any real flight.
 import math
 import time
 
+import config
+
 from flight.interface import FlightController, Telemetry
 from flight.pose_buffer import PoseBuffer, PoseSample
 
@@ -61,7 +63,8 @@ class MavlinkFlightController(FlightController):
             self.send_heartbeats(force=True)
             self.cache[did] = dict(lat=None, lon=None, alt=0.0, battery=100.0,
                                    armed=False, mode="UNKNOWN",
-                                   roll=0.0, pitch=0.0, yaw=0.0, wind=(0.0, 0.0))
+                                   roll=0.0, pitch=0.0, yaw=0.0, wind=(0.0, 0.0),
+                                   wind_t=None, range=None, range_t=None)
             self.poses[did] = PoseBuffer(offset=pose_offset)
             print(f"{did}: connected on {url} (sysid {m.target_system})")
 
@@ -150,7 +153,8 @@ class MavlinkFlightController(FlightController):
             c = self.cache[did]
             while True:
                 msg = m.recv_match(type=["GLOBAL_POSITION_INT", "SYS_STATUS",
-                                         "HEARTBEAT", "ATTITUDE", "WIND", "TUNNEL"],
+                                         "HEARTBEAT", "ATTITUDE", "WIND", "TUNNEL",
+                                         "DISTANCE_SENSOR", "RANGEFINDER"],
                                    blocking=False)
                 if msg is None:
                     break
@@ -179,6 +183,19 @@ class MavlinkFlightController(FlightController):
                     a = math.radians(msg.direction)
                     north, east = -msg.speed * math.cos(a), -msg.speed * math.sin(a)
                     c["wind"] = (east, -north)
+                    if msg.speed > 0.01:
+                        # a multicopter EKF reports exactly 0 unless drag fusion
+                        # (EK3_DRAG_*) is on: 0 is "unknown", not "calm"
+                        c["wind_t"] = time.monotonic()
+                elif t == "DISTANCE_SENSOR":
+                    # downward radar / lidar (MAV_SENSOR_ROTATION_PITCH_270 = 25);
+                    # readings at the sensor's min or max are "nothing measured"
+                    if (msg.orientation == 25
+                            and msg.min_distance < msg.current_distance < msg.max_distance):
+                        c["range"], c["range_t"] = msg.current_distance / 100.0, time.monotonic()
+                elif t == "RANGEFINDER" and msg.distance > 0.05:
+                    if c["range_t"] is None or time.monotonic() - c["range_t"] > 0.3:
+                        c["range"], c["range_t"] = float(msg.distance), time.monotonic()
                 elif t == "SYS_STATUS" and msg.battery_remaining >= 0:
                     c["battery"] = float(msg.battery_remaining)
                 elif t == "HEARTBEAT" and msg.type != mav.MAV_TYPE_GCS:
@@ -200,9 +217,11 @@ class MavlinkFlightController(FlightController):
             x, y = 0.0, 0.0
         else:
             x, y = self.frame.to_local(c["lat"], c["lon"])
+        fresh = c["range_t"] is not None and time.monotonic() - c["range_t"] <= config.RANGE_FRESH_S
         return Telemetry(x, y, c["alt"], c["battery"], c["armed"], c["mode"],
                          landed=(not c["armed"] and c["alt"] < 0.5),
-                         roll=c["roll"], pitch=c["pitch"], yaw=c["yaw"])
+                         roll=c["roll"], pitch=c["pitch"], yaw=c["yaw"],
+                         range_m=c["range"] if fresh else None)
 
     def pose_at(self, did, t_frame, tilt=0.0):
         """Interpolated pose at exposure time t_frame (companion monotonic
@@ -214,6 +233,14 @@ class MavlinkFlightController(FlightController):
         """Mean EKF wind over the fleet (arena frame, m/s) for the drop model."""
         ws = [c["wind"] for c in self.cache.values()]
         return (sum(w[0] for w in ws) / len(ws), sum(w[1] for w in ws) / len(ws))
+
+    def wind_sigma(self):
+        """How far to trust wind_estimate(): WIND_EST_SIGMA while the EKF reports
+        wind, WIND_UNKNOWN_SIGMA when no drone has reported any (non-zero) wind
+        in the last 10 s."""
+        now = time.monotonic()
+        ok = any(c["wind_t"] is not None and now - c["wind_t"] < 10.0 for c in self.cache.values())
+        return config.WIND_EST_SIGMA if ok else config.WIND_UNKNOWN_SIGMA
 
     def set_param(self, did, name, value):
         m = self.links[did]

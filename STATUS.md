@@ -1,4 +1,4 @@
-# RakshakX / NIDAR RescueSwarm — brain status (10 Dec 2026)
+# RakshakX / NIDAR RescueSwarm — brain status (11 Dec 2026)
 
 Status words follow the task-allocation document's definition of done:
 
@@ -10,12 +10,33 @@ Status words follow the task-allocation document's definition of done:
 Nothing below is VALIDATED on a real drone yet. Do not report a SIM-VALIDATED feature as flight-proven.
 
 ```bash
-python -m unittest discover          # 175 tests (calibration test needs opencv)
+python -m unittest discover          # 188 tests (calibration test needs opencv)
 python evaluate.py --seeds 20        # scoreboard incl. the NIDAR score (600 max)
 python feasibility.py --sweep        # mass / endurance / coverage / time budget
 python run.py dense --mission missions/sample_flood_zone.plan --report results/demo
 python fly.py --fake --mission missions/sample_flood_zone.plan
 ```
+
+## Adaptive release height (11 Dec)
+
+The kit is no longer always released at 4 m. At the confirm look the brain picks the height with the
+best value: expected kit points (NIDAR rings, drop physics, wind, and what we don't know about them)
+minus `DROP_TIME_VALUE` x the seconds spent going down and back up. If the drone **cannot get that
+low** (a radar/lidar sees a tree or roof under it, or the descent stalls for 8 s), it releases from
+where it is, re-aimed for that height. Before, it kept trying to reach 4 m. Details:
+[docs/RELEASE_HEIGHT.md](docs/RELEASE_HEIGHT.md).
+
+| Check | Result |
+| --- | --- |
+| Simulator, 30 layouts x 4 winds (`tools/release_study.py`) | light wind: about 10 s faster per mission for about 1 kit point in 200; 3.6 m/s and up: same as fixed 4 m; trees over 30 % of drop spots: everyone kitted, released 3 m above the tree |
+| ArduPilot SITL, 3 autopilots, 2 m/s wind, EKF wind + SITL rangefinder | EKF wind 1.4-1.7 m/s, heights chosen 5.0-5.5 m, 8/8 people kitted, predicted landing 0.03-0.35 m from the person |
+| Unit tests | `tests/test_v4_release_height.py` (13) |
+
+Found on the way: **ArduCopter reports no wind unless drag fusion is on** (`EK3_DRAG_BCOEF_X/Y`,
+`EK3_DRAG_MCOEF`). Without it, the old drop model also got 0 wind. The brain now treats 0 as
+"unknown" (release at 4 m), and pre-flight shows whether the wind estimate and a rangefinder are present.
+Aerospace team: set the drag parameters, and fit a downward radar (Ainstein US-D1 / Nanoradar NRA24);
+see the doc.
 
 ## Real flood footage through the whole system (11 Dec)
 

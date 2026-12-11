@@ -47,7 +47,8 @@ def delivery_rows(swarm):
     for e in swarm.payload.events:
         out.append(dict(nonce=e.nonce, drone=e.drone, survivor_id=e.track, t_s=e.t,
                         outcome=e.outcome, error_est_m=e.error_est, reason=e.reason,
-                        target=e.target, release_at=e.release_at))
+                        target=e.target, release_at=e.release_at,
+                        release_h_m=e.release_h))
     return out
 
 

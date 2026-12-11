@@ -154,3 +154,21 @@ LOW_HOP_R = 60.0             # m; next survivor this close -> fly there at the c
 PRELAND_ALT = 15.0           # m; drones waiting for the pad descend to this at their hold point (None = off)
 HOLD_LOW_MAX_S = 15.0        # a low drone waits at most this long for traffic above to pass
 AGENT_PORT = 14670           # ground port for drone agent fixes over UDP (+10 per drone)
+
+# --- Adaptive release height (brain/release_height.py, 11 Dec 2026) --------
+# The kit is released from the height worth the most: expected NIDAR kit points
+# minus DROP_TIME_VALUE x seconds spent coming down and climbing back. Calm air ->
+# higher and faster; wind -> down to RELEASE_ALT. Heights are above the surface
+# under the survivor. If the drone cannot get lower (something under it, or the
+# descent stalls), it releases from where it is, re-aimed for that height.
+RELEASE_ADAPTIVE = True      # False = always RELEASE_ALT (old behaviour)
+RELEASE_STEP = 0.5           # m between candidate heights
+DROP_TIME_VALUE = 0.03       # kit points one second is worth (0.03 = 1 point per 33 s)
+WIND_EST_SIGMA = 0.7         # m/s, error of the EKF wind estimate (EST)
+WIND_UNKNOWN_SIGMA = 3.0     # m/s, used when no WIND message has arrived
+KIT_CD_SIGMA = 0.25          # relative error of KIT_DRAG_CD until drop tests fit it (EST)
+GUST_FRAC = 0.15             # gusts: this share of the predicted drift (EST)
+RELEASE_CLEARANCE = 3.0      # m kept between the drone and anything under it
+ALT_STALL_S = 8.0            # s of a descent making no progress -> release from here
+RANGE_FRESH_S = 1.0          # s a downward rangefinder reading stays valid
+SIM_OBSTACLE_FRAC = 0.0      # sim: share of survivors with a tree / roof over their drop spot

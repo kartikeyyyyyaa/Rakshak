@@ -21,6 +21,7 @@ class Telemetry:
     roll: float = 0.0     # radians, right wing down = +
     pitch: float = 0.0    # radians, nose up = +
     yaw: float = 0.0      # radians, heading (0 = north)
+    range_m: float = None # downward rangefinder (radar / lidar), m; None = no fresh reading
 
 
 class FlightController:

@@ -101,7 +101,18 @@ def check_drone(m, did, k, n, cells, cap, agent_udp=None, link="mavlink", listen
         res["battery"] = (per >= 4.0, f"{batt:.2f} V = {per:.2f} V/cell ({cells}S)")
     else:
         res["battery"] = (True, f"{batt:.2f} V (give --cells or fill hardware/fleet.json to check)")
-    rows = fp.compare(fp.settings_for(k, n, cells, cap, speed=SPEED), read_all(m, timeout=30))
+    params = read_all(m, timeout=30)
+    rows = fp.compare(fp.settings_for(k, n, cells, cap, speed=SPEED), params)
+    # informational: release height (brain/release_height.py) needs the EKF wind
+    # estimate, which a multicopter only makes with drag fusion; without it every
+    # kit goes from RELEASE_ALT, and a downward radar/lidar measures the surface
+    drag = params.get("EK3_DRAG_BCOEF_X", 0) or 0
+    res["wind estimate"] = (True, f"on (EK3_DRAG_BCOEF_X {drag:g})" if drag > 1.0 else
+                            "off (set EK3_DRAG_BCOEF_X/Y + EK3_DRAG_MCOEF): kits released at "
+                            f"{config.RELEASE_ALT:g} m")
+    rng = params.get("RNGFND1_TYPE", 0) or 0
+    res["rangefinder"] = (True, f"type {rng:g}, orient {params.get('RNGFND1_ORIENT', '?')}" if rng else
+                          "none: release heights are measured from home level")
     bad = [r for r in rows if r.status in ("differs", "missing", "check-failed")]
     res["settings"] = (not bad, "all as required" if not bad else
                        "; ".join(f"{r.param or r.key} has {r.have} want {r.want}" for r in bad[:4]) +

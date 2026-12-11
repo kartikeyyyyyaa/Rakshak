@@ -9,6 +9,8 @@ the vehicles really are. Nothing in brain/ or swarm.py changes.
 """
 
 import math
+import time
+from collections import deque
 
 import config
 from sim.world import World, Drone, dist
@@ -29,6 +31,7 @@ class LinkedWorld(World):
         self.fc, self.alt, self.arrive_tol = fc, alt, arrive_tol
         self._sent = {}
         self._landing = set()
+        self._alt_hist = {}               # did -> deque of (monotonic s, alt) for stall checks
         # optional hooks wired by fly.py when the hardware provides them:
         #   confirm(drone, track) -> (present, (x, y) | None)   low-altitude re-detection
         #   observe(drone, impact_guess) -> (x, y) | None       kit seen on the ground
@@ -40,6 +43,44 @@ class LinkedWorld(World):
     def wind_estimate(self):
         w = getattr(self.fc, "wind_estimate", None)
         return w() if callable(w) else (0.0, 0.0)
+
+    def wind_sigma(self):
+        w = getattr(self.fc, "wind_sigma", None)
+        return w() if callable(w) else config.WIND_UNKNOWN_SIGMA
+
+    # --- release height (brain/release_height.py) -----------------------
+    def surface_alt(self, d):
+        """Height of the surface under the drone relative to home, from a fresh
+        downward rangefinder reading; None without one (assume home level)."""
+        r = getattr(d, "range_m", None)
+        return None if r is None else d.alt - r
+
+    def descent_blocked(self, d):
+        """Height above the surface at which this drone has to stop coming down
+        to its release point, or None while the descent is fine:
+          * the rangefinder sees something closer than RELEASE_CLEARANCE that
+            is not the surface (a tree, a roof) -- hold here;
+          * the descent has stalled for ALT_STALL_S over the release point
+            (the autopilot will not go lower) -- release from here."""
+        if d.state != "DROP" or getattr(d, "phase", None) != "RELEASE":
+            return None
+        rel = getattr(d, "release", None)
+        if rel is None:
+            return None
+        surf = getattr(d, "surface_rel", 0.0) or 0.0
+        here = d.alt - surf
+        if d.alt <= self.target_alt(d) + 1.0:
+            return None                             # at the planned height
+        r = getattr(d, "range_m", None)
+        if r is not None and r < config.RELEASE_CLEARANCE and here - r > 2.0:
+            return here
+        if dist(d.x, d.y, rel[0], rel[1]) > 2.0:
+            return None                             # still lining up
+        hist = self._alt_hist.get(d.id)
+        if not hist or hist[-1][0] - hist[0][0] < config.ALT_STALL_S:
+            return None
+        alts = [a for t, a in hist if t >= hist[-1][0] - config.ALT_STALL_S]
+        return here if max(alts) - min(alts) < 0.4 else None
 
     def confirm_look(self, d, track, served=()):
         if self.confirm is None:
@@ -57,9 +98,15 @@ class LinkedWorld(World):
         return self.observe(d, impact) if self.observe else None
 
     def sync(self):
+        now = time.monotonic()
         for d in self.drones:
             tel = self.fc.telemetry(d.id)
             d.x, d.y, d.alt = tel.x, tel.y, tel.alt
+            d.range_m = getattr(tel, "range_m", None)
+            h = self._alt_hist.setdefault(d.id, deque())
+            h.append((now, d.alt))
+            while h and now - h[0][0] > config.ALT_STALL_S + 2.0:
+                h.popleft()
             d.battery = tel.battery
             d.on_ground = bool(getattr(tel, "landed", False))
 
@@ -78,7 +125,10 @@ class LinkedWorld(World):
         for the drop."""
         if d.state == "DROP":
             ph = getattr(d, "phase", None)
-            return config.CONFIRM_ALT if ph in (None, "CONFIRM") else config.RELEASE_ALT
+            if ph in (None, "CONFIRM"):
+                return config.CONFIRM_ALT
+            h = getattr(d, "release_h", None) or config.RELEASE_ALT
+            return (getattr(d, "surface_rel", 0.0) or 0.0) + h
         if d.state == "DELIVER" and getattr(d, "low_hop", False):
             return config.CONFIRM_ALT          # hop to the next survivor low
         if d.state == "RTH" and getattr(d, "preland_s", 0.0) > 0:

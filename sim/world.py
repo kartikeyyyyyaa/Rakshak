@@ -24,6 +24,7 @@ class Survivor:
     is_dummy: bool = False
     served: bool = False
     kit_error: float = None   # m, where the kit landed relative to this person
+    obstacle_h: float = 0.0   # m; a tree / roof over the drop spot (sim: SIM_OBSTACLE_FRAC)
 
 
 @dataclass
@@ -94,6 +95,11 @@ class World:
         self.batt_mult = batt_mult
         self.comms = comms
         self.rng = random.Random(seed)
+        if config.SIM_OBSTACLE_FRAC > 0:      # own generator: other draws stay as they were
+            orng = random.Random(seed * 7919 + 13)
+            for s in self.survivors:
+                if orng.random() < config.SIM_OBSTACLE_FRAC:
+                    s.obstacle_h = round(orng.uniform(5.0, 11.0), 1)
         self.t = 0.0
         self.events = []          # (time, kind, message)
 
@@ -133,6 +139,29 @@ class World:
         wx, wy = self.wind_ms()
         return (wx + self.rng.gauss(0, 0.4), wy + self.rng.gauss(0, 0.4))
 
+    def wind_sigma(self):
+        """1-sigma error of wind_estimate(), m/s (sim: a working EKF estimate)."""
+        return config.WIND_EST_SIGMA
+
+    def surface_alt(self, d: Drone):
+        """Height of the surface under the drone relative to home, from a
+        downward rangefinder; None = no reading (assume home level)."""
+        return None
+
+    def descent_blocked(self, d: Drone):
+        """Height above the surface below which the drone cannot descend at its
+        release point (sim: a tree / roof over the survivor's drop spot), or None."""
+        rel = getattr(d, "release", None)
+        if rel is None:
+            return None
+        h = getattr(d, "release_h", config.RELEASE_ALT)
+        for s in self.survivors:
+            if s.obstacle_h > 0 and dist(rel[0], rel[1], s.x, s.y) <= 6.0:
+                floor = s.obstacle_h + config.RELEASE_CLEARANCE
+                if h < floor - 0.01:
+                    return floor
+        return None
+
     def confirm_look(self, d: Drone, track, served=()):
         """Low-altitude confirm look over a track. Returns (present, (x, y)|None).
 
@@ -165,7 +194,8 @@ class World:
         ry = d.y + self.rng.gauss(0, j)
         gust = 1.0 + self.rng.gauss(0, 0.15)
         wx, wy = self.wind_ms()
-        dx, dy, _ = fall(config.RELEASE_ALT, wind=(wx * gust, wy * gust))
+        h = getattr(d, "release_h", None) or config.RELEASE_ALT
+        dx, dy, _ = fall(h, wind=(wx * gust, wy * gust))
         return rx + dx, ry + dy
 
     def kit_landed(self, impact, track=None):

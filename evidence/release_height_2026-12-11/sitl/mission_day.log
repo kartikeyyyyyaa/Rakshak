@@ -1,0 +1,9 @@
+16:10:19  run folder /home/claude/sitl_release/run1
+16:10:19  pre-flight checks
+16:10:49  pre-flight: NO-GO
+16:11:14  run folder /home/claude/sitl_release/run1
+16:11:14  pre-flight checks
+16:11:45  pre-flight: GO
+16:11:45  LAUNCH: the mission is autonomous from here. GCS: ABORT / RECALL only
+16:17:39  fly.py exited with 0 after 354 s
+16:17:39  report: complete, 8 kits delivered, coverage 100 %, 10 geotags, 333.0 s
