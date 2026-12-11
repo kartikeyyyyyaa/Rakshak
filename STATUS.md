@@ -38,6 +38,17 @@ Found on the way: **ArduCopter reports no wind unless drag fusion is on** (`EK3_
 Aerospace team: set the drag parameters, and fit a downward radar (Ainstein US-D1 / Nanoradar NRA24);
 see the doc.
 
+## More test footage: test video 2 and a conditions sweep (11 Dec)
+
+Two new labelled sets, built from real flood photos and real people (`tools/flood_test/compose_hard.py`,
+`conditions_sweep.py`; results in `evidence/test_video2_2026-12-11/`):
+- **Test video 2:** 65 people in haze, rain, evening light, sun glare, motion blur, and at 34 m and 46 m.
+- **Conditions sweep:** the same frames under each condition.
+
+With the 4-epoch model, **motion blur cuts recall from 0.21 to 0.04**, and rain streaks double the false
+alarms. The training data build now puts one of these effects on 25 % of the training tiles
+(`ml/rakshak_ml/data/weather.py`, `weather_aug`). Re-score both sets after the GPU training.
+
 ## Real flood footage through the whole system (11 Dec)
 
 We ran the detector on two free-licence (Pexels) drone flood clips:

@@ -133,5 +133,49 @@ class TestBuild(unittest.TestCase):
         self.assertTrue((out / "data.yaml").exists())
 
 
+class TestWeather(unittest.TestCase):
+    def _build(self, share):
+        from rakshak_ml.data.synthetic import generate
+        tmp = Path(tempfile.mkdtemp())
+        generate(tmp / "raw", sessions=4, frames=2, w=1280, h=720, gsd_cm=1.5, seed=1)
+        cfg = {"target": dict(gsd_cm=2.25, person_length_m=1.7, tile=640, overlap=0.2,
+                              scale_jitter=0.0, max_upscale=2.0, min_visible=0.4, min_box_px=4,
+                              empty_tile_ratio=0.35, calib_images=5, seed=0, weather_aug=share),
+               "split": {"val_groups": ["own/sess1"], "test_groups": ["own/sess3"]},
+               "sources": [dict(name="own", path=str(tmp / "raw"), format="yolo",
+                                classes="own", group="parent", gsd_cm=1.5, calib=True)]}
+        out = build(cfg, tmp / "built", verbose=False)
+        with open(out / "manifest.csv") as f:
+            return out, list(csv.DictReader(f))
+
+    def test_only_train_tiles_get_weather_and_labels_stay(self):
+        out0, rows0 = self._build(0.0)
+        out1, rows1 = self._build(1.0)
+        self.assertTrue(all(r["weather"] == "" for r in rows0))
+        self.assertTrue(all(r["weather"] for r in rows1 if r["split"] == "train"))
+        self.assertTrue(all(r["weather"] == "" for r in rows1 if r["split"] == "val"))
+        self.assertEqual(len(rows0), len(rows1))
+        for r0, r1 in zip(rows0, rows1):              # same tiles, same order, same labels
+            self.assertEqual((r0["split"], r0["x0"], r0["y0"]), (r1["split"], r1["x0"], r1["y0"]))
+            l0 = out0 / "labels" / r0["split"] / f"{Path(r0['tile']).stem}.txt"
+            l1 = out1 / "labels" / r1["split"] / f"{Path(r1['tile']).stem}.txt"
+            self.assertEqual(l0.read_text(), l1.read_text())
+
+    def test_every_effect_runs_and_is_repeatable(self):
+        import numpy as np
+        from rakshak_ml.data import weather
+        img = (np.random.default_rng(0).random((400, 640, 3)) * 255).astype(np.uint8)
+        for fx in weather.EFFECTS:
+            a = weather.apply(img, fx, "tile_1")
+            b = weather.apply(img, fx, "tile_1")
+            self.assertEqual(a.shape, img.shape)
+            self.assertEqual(a.dtype, img.dtype)
+            self.assertTrue((a == b).all())
+            self.assertFalse((a == img).all())
+        picks = [weather.pick(f"t{i}", 0.25) for i in range(2000)]
+        share = sum(p is not None for p in picks) / len(picks)
+        self.assertAlmostEqual(share, 0.25, delta=0.04)
+
+
 if __name__ == "__main__":
     unittest.main()

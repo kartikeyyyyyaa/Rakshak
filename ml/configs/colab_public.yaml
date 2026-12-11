@@ -11,6 +11,8 @@ target:
   tile: 640
   overlap: 0.2
   scale_jitter: 0.15
+  weather_aug: 0.25        # share of TRAIN tiles given blur / haze / rain / low light / glare
+                           # (rakshak_ml/data/weather.py; 11 Dec conditions sweep: blur 0.21 -> 0.04 recall)
   max_upscale: 2.0
   min_visible: 0.4
   min_box_px: 4

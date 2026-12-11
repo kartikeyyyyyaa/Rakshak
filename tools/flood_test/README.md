@@ -111,3 +111,13 @@ Scripts, labels and results live here (`tools/flood_test/`). The rendered videos
 GitHub (`flood_test_clean.mp4` 79 MB, results videos 50 MB). They stay in the team's shared
 `rakshax/flood_test/` folder. `run_all.sh` rebuilds the clean video from FloodNet and VisDrone.
 Third-party detector weights are never committed: they have no licence and are for testing only.
+
+## Test video 2 and the conditions sweep (11 Dec 2026)
+
+* `compose_hard.py`: the same scenes and cut-outs, new placements (seed 21), one condition per scene
+  (34 m, haze, rain, evening, glare, motion blur, 46 m, dusk + rain) -> `flood_test_hard.mp4` + `labels.json`.
+* `conditions_sweep.py`: 375 frames of test video 1, repeated under 7 conditions with the same boxes,
+  so the condition is the only change.
+
+Both are scored with `evaluate_video.py` exactly like video 1. Results and the training change they led
+to (weather augmentation in `ml/rakshak_ml/data/weather.py`): `evidence/test_video2_2026-12-11/README.md`.

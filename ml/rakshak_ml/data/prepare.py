@@ -36,6 +36,7 @@ import yaml
 
 from rakshak_ml.boxes import GTBox, tiles
 from rakshak_ml.data.formats import read_source
+from rakshak_ml.data import weather
 
 
 def _h(*parts):
@@ -215,6 +216,9 @@ def build(cfg, out, verbose=True):
                       colour)
             name = f"{stem}_{rect[0]}_{rect[1]}"
             ip = out / "images" / sp / f"{name}.jpg"
+            fx = weather.pick(name, t.get("weather_aug", 0.0)) if sp == "train" else None
+            if fx:                         # blur / haze / rain / low light / glare (weather.py)
+                crop = weather.apply(crop, fx, name)
             cv2.imwrite(str(ip), crop, [cv2.IMWRITE_JPEG_QUALITY, 95])
             tw, th = crop.shape[1], crop.shape[0]
             with open(out / "labels" / sp / f"{name}.txt", "w") as f:
@@ -223,7 +227,7 @@ def build(cfg, out, verbose=True):
             manifest.append(dict(tile=str(ip.relative_to(out)), split=sp, source=src["name"],
                                  group=smp.group, image=smp.image, scale=round(s, 4),
                                  x0=rect[0], y0=rect[1], x1=rect[2], y1=rect[3],
-                                 people=len(labels)))
+                                 people=len(labels), weather=fx or ""))
             if src.get("calib"):
                 calib_pool.append(ip)
 

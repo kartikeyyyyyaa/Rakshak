@@ -1,0 +1,76 @@
+{
+ "ours": {
+  "clean": {
+   "recall": 0.207,
+   "fp_per_frame": 0.22,
+   "frames": 125
+  },
+  "haze": {
+   "recall": 0.147,
+   "fp_per_frame": 0.19,
+   "frames": 125
+  },
+  "rain": {
+   "recall": 0.26,
+   "fp_per_frame": 0.42,
+   "frames": 125
+  },
+  "evening": {
+   "recall": 0.2,
+   "fp_per_frame": 0.17,
+   "frames": 125
+  },
+  "glare": {
+   "recall": 0.197,
+   "fp_per_frame": 0.26,
+   "frames": 125
+  },
+  "blur": {
+   "recall": 0.043,
+   "fp_per_frame": 0.19,
+   "frames": 125
+  },
+  "dusk_rain": {
+   "recall": 0.13,
+   "fp_per_frame": 0.42,
+   "frames": 125
+  }
+ },
+ "yolo26n": {
+  "clean": {
+   "recall": 0.13,
+   "fp_per_frame": 0.01,
+   "frames": 125
+  },
+  "haze": {
+   "recall": 0.117,
+   "fp_per_frame": 0.02,
+   "frames": 125
+  },
+  "rain": {
+   "recall": 0.05,
+   "fp_per_frame": 0.02,
+   "frames": 125
+  },
+  "evening": {
+   "recall": 0.113,
+   "fp_per_frame": 0.18,
+   "frames": 125
+  },
+  "glare": {
+   "recall": 0.15,
+   "fp_per_frame": 0.01,
+   "frames": 125
+  },
+  "blur": {
+   "recall": 0.037,
+   "fp_per_frame": 0.02,
+   "frames": 125
+  },
+  "dusk_rain": {
+   "recall": 0.043,
+   "fp_per_frame": 0.18,
+   "frames": 125
+  }
+ }
+}
