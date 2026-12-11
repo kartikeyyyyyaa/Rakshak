@@ -10,12 +10,44 @@ Status words follow the task-allocation document's definition of done:
 Nothing below is VALIDATED on a real drone yet. Do not report a SIM-VALIDATED feature as flight-proven.
 
 ```bash
-python -m unittest discover          # 172 tests (calibration test needs opencv)
+python -m unittest discover          # 175 tests (calibration test needs opencv)
 python evaluate.py --seeds 20        # scoreboard incl. the NIDAR score (600 max)
 python feasibility.py --sweep        # mass / endurance / coverage / time budget
 python run.py dense --mission missions/sample_flood_zone.plan --report results/demo
 python fly.py --fake --mission missions/sample_flood_zone.plan
 ```
+
+## Real flood footage through the whole system (11 Dec)
+
+We ran the detector on two free-licence (Pexels) drone flood clips:
+- a boat rescue in the Punjab monsoon floods;
+- a crowd beside a flooding river in India.
+
+Then we ran the whole mission-day stack on them: 3 ArduPilot SITL autopilots, the drone agents, the
+rakshak-ml perception service playing the video, the brain and the GCS. See `docs/FOOTAGE_TEST.md`
+and `evidence/footage_test_2026-12-11/`.
+
+| What we checked | Result |
+| --- | --- |
+| Our model on the boat clip (oblique, 2-3 people) | person in 75 % of frames; essentially no false alarms; median confidence 0.36 |
+| Our model on the crowd clip (top-down, like our camera) | 81 people low, **89 people from higher up where YOLO26n (COCO) finds 0**; 2 weak false alarms on rocks (below the 0.5 confirm threshold) |
+| Whole system, YOLO26n as a stand-in for a trained model | real detections → geotags → confirm look at 15 m → **2 kits released**; low hops, pad sequencing, 24 m minimum separation away from the pad |
+| Whole system, our 4-epoch model | geotags and tasking work; confirm looks reject (the model rarely reaches 0.5): kits kept, none wasted. Training is what moves this |
+
+**Bugs this found and fixed**
+
+| Bug | Effect | Fix |
+| --- | --- | --- |
+| Drone agent sent the height to port 14652 whatever its drone | several drones on one computer (SITL, tests): only D1's detector got a height, so D2/D3 never produced confirm frames | height goes to the detector's port + 2 (`drone_agent.make_link`) |
+| Detections from the pad became geotags | the crew standing at the pad could be geotagged at take-off | no projection below 10 m (`MIN_PROJECT_ALT`) |
+| Pre-flight read a slow detector as 0 fps | fps was taken between two status messages 1 s apart | measured over the whole listening window |
+| Pre-flight required WP_SPD 10 | a team that sets another speed (`fc_setup --speed`) could never launch | `mission_day.py --speed` / `preflight.py --speed` |
+| Real flights used the simulator's clocks | recall at 8 min and end of `fly.py`'s loop at 10 min on a real 30-min mission | the flight profile sets 25 / 30 min; at the hard limit every airborne drone gets an RTL |
+| Survivors close together (within 15 m) | two drones descended side by side; separation down to 1.3 m (0.7 m at 8 m spacing) | a drone waits clear (out of every low drone's 15 m zone, 10 m from others) until nobody is within 8 m of its drop point; low hops don't end under a waiting drone. Separation below 8 m in 1 of 40 clustered runs (was 23), worst 7.2 m |
+| SITL flight profile drain | made from a 5-min SITL pack; the SITL setup uses 20 Ah | measured drain for the 20 Ah setup |
+
+Also new: `tools/footage_view.py` (detector on any video, annotated output) and
+`tools/footage_mission.py` (the whole system on recorded footage).
 
 ## Battery (10 Dec, second half)
 
@@ -105,10 +137,10 @@ Command: `python tools/strategy_study.py --from-log evidence/flight_log_sitl_202
 | --- | --- | --- | --- | --- | --- |
 | **S1** | **3 all-rounders (search + deliver), 4/4/4 kits** | **7:08 / 7:48** (7:50 / 8:24) | **100 %** | **4:23 / 5:05** (5:47 / 6:44) | **100 %** |
 | S4 | 3 all-rounders, search everything first, then deliver | 7:10 / 7:56 (8:16 / 8:58) | 100 % | 4:08 / 5:20 | 97 % |
-| S6 | 3 all-rounders, each finishes its own lanes first | 7:33 / 8:25 (8:41 / 9:10) | 100 % | 4:16 / 5:18 | 97 % |
-| S5 | 2 all-rounders + 1 delivery drone | 8:18 / 9:13 (9:05 / 9:46) | 100 % | 4:22 / 5:22 | 97 % |
-| S3 | 1 scout + 2 delivery drones (6/6) | 9:08 / 9:23 (9:42 / 10:16) | 85 % (95 %) | 4:30 / 5:32 | 97 % |
-| S2 | 2 scouts + 1 delivery drone (12 kits) | 5:47 / 5:50 | 0 % (avg 4.2) | 5:38 / 5:42 | 20 % |
+| S6 | 3 all-rounders, each finishes its own lanes first | 7:33 / 8:00 (8:41 / 9:10) | 100 % | 4:16 / 5:18 | 97 % |
+| S5 | 2 all-rounders + 1 delivery drone | 8:13 / 8:45 (9:05 / 9:46) | 100 % | 4:22 / 5:22 | 97 % |
+| S3 | 1 scout + 2 delivery drones (6/6) | 8:56 / 9:30 (9:42 / 10:16) | 85 % (95 %) | 4:30 / 5:32 | 97 % |
+| S2 | 2 scouts + 1 delivery drone (12 kits) | 5:47 / 5:50 | 0 % (avg 4.0) | 5:38 / 5:42 | 20 % |
 
 **Recommendation: S1.** The drone that finds a person is usually the nearest one, so the kit goes down
 minutes earlier with no extra flying. A dedicated delivery drone waits idle, flies 55-75 % heavier on the

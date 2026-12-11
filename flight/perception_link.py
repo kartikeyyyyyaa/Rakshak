@@ -140,6 +140,11 @@ class PerceptionLink:
         if pose is None:
             self.stats["no_pose"] += 1
             return []
+        if pose.alt < config.MIN_PROJECT_ALT:
+            # on the pad, taking off or landing: the crew and the pad are in view and a
+            # projection from a few metres up is unreliable -- no geotags from here
+            self.stats["low_alt"] = self.stats.get("low_alt", 0) + 1
+            return []
         cam = self._camera(msg["img_w"], msg["img_h"])
         t = self.mission_clock() if self.mission_clock else msg["t_exposure"]
         out = []
@@ -172,10 +177,12 @@ class PerceptionLink:
         return True
 
     # --- confirm stage ---------------------------------------------------
-    def confirm(self, track, within=6.0, max_age=3.0):
+    def confirm(self, track, within=6.0, max_age=None):
         """Did a recent confirm-stage frame see a person near `track`?
-        Returns (present, (x, y) | None)."""
+        Returns (present, (x, y) | None). `max_age`: how old a confirm frame may
+        be (config.CONFIRM_MAX_AGE_S, 3 s for the 3 fps camera)."""
         now = self.clock()
+        max_age = config.CONFIRM_MAX_AGE_S if max_age is None else max_age
         best, bd = None, within
         for (t_rx, fixes) in self.confirm_dets:
             if now - t_rx > max_age:

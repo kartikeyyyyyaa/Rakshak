@@ -1,0 +1,47 @@
+
+[mission_day 15:07:33] run folder /home/claude/footage/sysA_coco3
+
+[mission_day 15:07:33] pre-flight checks
+NOTE: detector frame-rate limit lowered to 0.05 fps (desktop test, not for flight)
+D1: connected on tcp:127.0.0.1:5760 (sysid 1)
+D2: connected on tcp:127.0.0.1:5770 (sysid 2)
+D3: connected on tcp:127.0.0.1:5780 (sysid 3)
+D1: fence upload OK
+D2: fence upload OK
+D3: fence upload OK
+
+D1: NO-GO
+  ok  link        STABILIZE, disarmed
+  ok  gps         fix 6, 10 sats, HDOP 1.21
+  ok  battery     12.60 V = 4.20 V/cell (3S)
+  ok  settings    all as required
+  XX  prearm      PreArm: Fence enabled, need position estimate
+  ok  perception  ok, model yolo26n., 3 frames, 0.20 fps
+  ok  kit switch  no sensor fitted (jams found by the camera only)
+  ok  video       not forwarded (telemetry radio only: GCS shows no live video)
+
+D2: GO
+  ok  link        STABILIZE, disarmed
+  ok  gps         fix 6, 10 sats, HDOP 1.21
+  ok  battery     12.60 V = 4.20 V/cell (3S)
+  ok  settings    all as required
+  ok  prearm      passing
+  ok  perception  ok, model yolo26n., 6 frames, 0.20 fps
+  ok  kit switch  no sensor fitted (jams found by the camera only)
+  ok  video       not forwarded (telemetry radio only: GCS shows no live video)
+
+D3: GO
+  ok  link        STABILIZE, disarmed
+  ok  gps         fix 6, 10 sats, HDOP 1.21
+  ok  battery     12.60 V = 4.20 V/cell (3S)
+  ok  settings    all as required
+  ok  prearm      passing
+  ok  perception  ok, model yolo26n., 11 frames, 0.50 fps
+  ok  kit switch  no sensor fitted (jams found by the camera only)
+  ok  video       not forwarded (telemetry radio only: GCS shows no live video)
+
+FLEET: NO-GO
+
+[mission_day 15:08:04] pre-flight: NO-GO
+
+Fix the NO-GO items above and run this again. Nothing was armed.

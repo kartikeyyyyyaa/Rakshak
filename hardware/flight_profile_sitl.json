@@ -4,12 +4,12 @@
  "CLIMB_AFTER_DROP_S": 14.5,
  "LAND_S": 39.1,
  "SPEED": 9.8,
- "DRAIN_BASE": 0.2606,
+ "DRAIN_BASE": 0.047,
  "PHASE_POWER": {
   "cruise": 1.0,
   "hover": 0.933,
   "climb": 1.032,
   "descend": 0.895
  },
- "source": "ArduPilot SITL logs, evidence/flight_log_sitl_2026-12-09 (SITL battery model: NOT a real pack)"
+ "source": "ArduPilot SITL logs (evidence/flight_log_sitl_2026-12-09) for speed, phase power and leg times; DRAIN_BASE measured on the SITL setup the docs use (fc_setup --capacity 20000: 82 -> 70 % in 265 s, evidence/battery_sitl_2026-12-10). SITL battery model, NOT a real pack."
 }

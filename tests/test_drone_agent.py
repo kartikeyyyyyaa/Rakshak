@@ -163,6 +163,39 @@ class TestAgentEndToEnd(unittest.TestCase):
         self.assertEqual(self.agent._waiting, [])
         self.assertEqual(self.agent.stats["no_pose"], 1)
 
+    def test_placed_footage_is_seen_only_over_its_spot(self):
+        # TEST MODE (footage_mission): footage placed 15 m north of the drone
+        dlat = 15.0 / 6378137.0 * 180 / math.pi
+        self.agent.place_footage(self.lat + dlat, self.lon, radius_m=30.0)
+        fixes = self._send(det_msg(5000.25, 1152, 648))      # image centre
+        self.assertEqual(len(fixes), 1)
+        hx, hy = self.frame.to_local(*HOME)
+        self.assertAlmostEqual(fixes[0].x - hx, 30.0, delta=0.3)   # under the placed spot,
+        self.assertAlmostEqual(fixes[0].y - hy, -15.0, delta=0.3)  # not under the drone
+        self.agent.place_footage(self.lat + 10 * dlat, self.lon, radius_m=30.0)   # 150 m away
+        self.assertEqual(self._send(det_msg(5000.3, 1152, 648, frame=8)), [])
+        self.assertEqual(self.agent.stats["out_of_view"], 1)
+        self.assertEqual(self.agent.stats["no_pose"], 0)
+
+    def test_each_agent_tells_its_own_detector_its_height(self):
+        # three drones on one computer: D2's height must reach D2's detector (port+2),
+        # or its frames never become confirm frames
+        from flight.drone_agent import make_link
+        for port in (14650, 14660, 14670):
+            link = make_link("Dx", port)
+            try:
+                self.assertEqual(link.height_addr[1], port + 2)
+            finally:
+                link.close()
+
+    def test_no_geotags_from_the_pad_or_take_off(self):
+        # frames taken below MIN_PROJECT_ALT (crew and pad in view) make no fixes
+        from brain.camera import DronePose
+        self.link.pose_at = lambda t, tilt=0.0: DronePose(x=0.0, y=0.0, alt=2.0)
+        fixes = self.link._project(json.loads(det_msg(5000.25, 1152, 648)))
+        self.assertEqual(fixes, [])
+        self.assertEqual(self.link.stats["low_alt"], 1)
+
     def test_confirm_role_answers_the_drop_check(self):
         self._send(det_msg(5000.25, 1152, 648, role="confirm"))
         hx, hy = self.frame.to_local(*HOME)

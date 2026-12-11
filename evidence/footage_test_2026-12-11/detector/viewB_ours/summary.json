@@ -1,0 +1,12 @@
+{
+ "video": "clipB_india_crowd.mp4",
+ "weights": "selected.pt",
+ "gsd_cm": 3.0,
+ "conf_threshold": 0.25,
+ "frames": 78,
+ "frames_with_person": 58,
+ "boxes": 2507,
+ "conf_median": 0.372,
+ "conf_max": 0.762,
+ "ms_per_frame": 1278
+}

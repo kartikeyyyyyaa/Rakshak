@@ -116,8 +116,9 @@ class AgentLink:
     def send_height(self, height_agl_m):
         return False                      # the agent sends height to the service on board
 
-    def confirm(self, track, within=6.0, max_age=3.0):
+    def confirm(self, track, within=6.0, max_age=None):
         now = self.clock()
+        max_age = config.CONFIRM_MAX_AGE_S if max_age is None else max_age
         best, bd = None, within
         for t_rx, fixes in self.confirm_dets:
             if now - t_rx > max_age:

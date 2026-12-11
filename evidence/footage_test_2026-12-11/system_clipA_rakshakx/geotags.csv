@@ -1,0 +1,5 @@
+survivor_id,status,lat,lon,x_m,y_m,sigma_m,r95_m,confidence,sightings,first_seen_s,last_seen_s,seen_by,kits_released,evidence
+S1,REJECTED,23.2606991,77.4118319,187.35,144.81,1.0,2.47,0.482,22,63.3,468.3,D3;D2,0,D3/f42@selected;D2/f42@selected;D3/f43@selected
+S2,REJECTED,23.2607413,77.4117355,177.49,140.12,1.0,2.46,0.502,17,63.3,245.1,D3;D2,0,D3/f42@selected;D2/f42@selected;D2/f55@selected
+S3,REJECTED,23.2608065,77.4117547,179.45,132.86,1.0,2.47,0.451,10,77.1,284.1,D3,0,D3/f45@selected;D3/f46@selected;D3/f47@selected
+S4,REJECTED,23.2607962,77.4118323,187.39,134.0,1.0,2.46,0.514,7,81.0,284.1,D3,0,D3/f46@selected;D3/f54@selected;D3/f55@selected

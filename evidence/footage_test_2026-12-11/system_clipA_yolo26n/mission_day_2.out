@@ -1,0 +1,205 @@
+
+[mission_day 15:08:29] run folder /home/claude/footage/sysA_coco3
+
+[mission_day 15:08:29] pre-flight checks
+NOTE: detector frame-rate limit lowered to 0.05 fps (desktop test, not for flight)
+D1: connected on tcp:127.0.0.1:5760 (sysid 1)
+D2: connected on tcp:127.0.0.1:5770 (sysid 2)
+D3: connected on tcp:127.0.0.1:5780 (sysid 3)
+D1: fence upload OK
+D2: fence upload OK
+D3: fence upload OK
+
+D1: GO
+  ok  link        STABILIZE, disarmed
+  ok  gps         fix 6, 10 sats, HDOP 1.21
+  ok  battery     12.60 V = 4.20 V/cell (3S)
+  ok  settings    all as required
+  ok  prearm      passing
+  ok  perception  ok, model yolo26n., 20 frames, 0.20 fps
+  ok  kit switch  no sensor fitted (jams found by the camera only)
+  ok  video       not forwarded (telemetry radio only: GCS shows no live video)
+
+D2: GO
+  ok  link        STABILIZE, disarmed
+  ok  gps         fix 6, 10 sats, HDOP 1.21
+  ok  battery     12.60 V = 4.20 V/cell (3S)
+  ok  settings    all as required
+  ok  prearm      passing
+  ok  perception  ok, model yolo26n., 23 frames, 0.40 fps
+  ok  kit switch  no sensor fitted (jams found by the camera only)
+  ok  video       not forwarded (telemetry radio only: GCS shows no live video)
+
+D3: GO
+  ok  link        STABILIZE, disarmed
+  ok  gps         fix 6, 10 sats, HDOP 1.21
+  ok  battery     12.60 V = 4.20 V/cell (3S)
+  ok  settings    all as required
+  ok  prearm      passing
+  ok  perception  ok, model yolo26n., 28 frames, 0.40 fps
+  ok  kit switch  no sensor fitted (jams found by the camera only)
+  ok  video       not forwarded (telemetry radio only: GCS shows no live video)
+
+FLEET: GO
+
+[mission_day 15:09:00] pre-flight: GO
+
+[mission_day 15:09:00] LAUNCH: the mission is autonomous from here. GCS: ABORT / RECALL only at http://localhost:8080
+Mission M-af7dddc2: 8.25 ha, 5 vertices, pad (23.2595745, 77.4116134)
+flight profile /home/claude/footage/sysA_coco3/flight_profile_test.json: speed 3.0 m/s, cruise drain 0.047 %/s (~28.4 min to 20 %), hover/climb/descend x0.933/1.032/0.895, land 39.1 s, land with >= 28 %
+D1: connected on tcp:127.0.0.1:5760 (sysid 1)
+D2: connected on tcp:127.0.0.1:5770 (sysid 2)
+D3: connected on tcp:127.0.0.1:5780 (sysid 3)
+D1: geofence upload OK
+D2: geofence upload OK
+D3: geofence upload OK
+GCS: http://127.0.0.1:8080  (ABORT / RECALL only)
+Taking off 3 drones to 40 m ...
+D1: armed after 0s, taking off to 40 m
+D2: armed after 0s, taking off to 40 m
+D3: armed after 0s, taking off to 40 m
+All drones at altitude. Mission running (Ctrl+C = emergency recall).
+  t=  0.1s  delivered=0  cov=3%  D1:SWEE   99%  D2:SWEE   99%  D3:SWEE   99%
+  t=  5.1s  delivered=0  cov=4%  D1:SWEE   99%  D2:SWEE   99%  D3:SWEE   99%
+  t= 10.1s  delivered=0  cov=6%  D1:SWEE   98%  D2:SWEE   98%  D3:SWEE   98%
+  t= 15.1s  delivered=0  cov=7%  D1:SWEE   98%  D2:SWEE   98%  D3:SWEE   98%
+  t= 20.0s  delivered=0  cov=9%  D1:SWEE   98%  D2:SWEE   98%  D3:SWEE   98%
+  t= 25.0s  delivered=0  cov=12%  D1:SWEE   98%  D2:SWEE   98%  D3:SWEE   98%
+  t= 30.0s  delivered=0  cov=14%  D1:SWEE   98%  D2:SWEE   98%  D3:SWEE   98%
+  t= 35.0s  delivered=0  cov=17%  D1:SWEE   97%  D2:SWEE   97%  D3:SWEE   97%
+  t= 40.0s  delivered=0  cov=19%  D1:SWEE   97%  D2:SWEE   97%  D3:SWEE   97%
+  t= 45.0s  delivered=0  cov=23%  D1:SWEE   97%  D2:DELI   97%  D3:SWEE   97%
+  t= 50.0s  delivered=0  cov=25%  D1:SWEE   97%  D2:DELI   97%  D3:SWEE   97%
+  t= 55.0s  delivered=0  cov=27%  D1:SWEE   97%  D2:DROP   97%  D3:SWEE   97%
+  t= 60.0s  delivered=0  cov=29%  D1:SWEE   96%  D2:DROP   96%  D3:SWEE   96%
+  t= 65.0s  delivered=0  cov=32%  D1:SWEE   96%  D2:DROP   96%  D3:SWEE   96%
+  t= 70.0s  delivered=0  cov=34%  D1:SWEE   96%  D2:DROP   96%  D3:SWEE   96%
+  t= 75.0s  delivered=1  cov=36%  D1:SWEE   96%  D2:DELI   96%  D3:SWEE   96%
+  t= 80.1s  delivered=1  cov=39%  D1:SWEE   96%  D2:DROP   96%  D3:SWEE   96%
+  t= 85.1s  delivered=1  cov=41%  D1:SWEE   95%  D2:DELI   95%  D3:SWEE   95%
+  t= 90.1s  delivered=1  cov=43%  D1:SWEE   95%  D2:DELI   95%  D3:SWEE   95%
+  t= 95.1s  delivered=1  cov=45%  D1:SWEE   95%  D2:DROP   95%  D3:SWEE   95%
+  t=100.1s  delivered=1  cov=45%  D1:SWEE   95%  D2:DROP   95%  D3:SWEE   95%
+  t=105.1s  delivered=1  cov=45%  D1:SWEE   95%  D2:DROP   95%  D3:SWEE   95%
+  t=110.1s  delivered=1  cov=46%  D1:SWEE   94%  D2:DROP   94%  D3:SWEE   94%
+  t=115.1s  delivered=1  cov=47%  D1:SWEE   94%  D2:DROP   94%  D3:SWEE   94%
+  t=120.1s  delivered=1  cov=48%  D1:SWEE   94%  D2:DROP   94%  D3:SWEE   94%
+  t=125.1s  delivered=1  cov=49%  D1:SWEE   94%  D2:DROP   94%  D3:SWEE   94%
+  t=130.1s  delivered=2  cov=50%  D1:SWEE   94%  D2:DELI   94%  D3:SWEE   94%
+  t=135.1s  delivered=2  cov=52%  D1:SWEE   93%  D2:DROP   93%  D3:SWEE   93%
+  t=140.1s  delivered=2  cov=54%  D1:SWEE   93%  D2:SWEE   93%  D3:SWEE   93%
+  t=145.1s  delivered=2  cov=57%  D1:SWEE   93%  D2:DELI   93%  D3:SWEE   93%
+  t=150.1s  delivered=2  cov=58%  D1:SWEE   93%  D2:DELI   93%  D3:SWEE   93%
+  t=155.1s  delivered=2  cov=60%  D1:SWEE   93%  D2:DROP   93%  D3:SWEE   93%
+  t=160.1s  delivered=2  cov=63%  D1:SWEE   92%  D2:DROP   92%  D3:SWEE   92%
+  t=165.1s  delivered=2  cov=65%  D1:SWEE   92%  D2:DROP   92%  D3:SWEE   92%
+  t=170.1s  delivered=2  cov=67%  D1:SWEE   92%  D2:DROP   92%  D3:SWEE   92%
+  t=175.1s  delivered=2  cov=68%  D1:SWEE   92%  D2:SWEE   92%  D3:SWEE   92%
+  t=180.1s  delivered=2  cov=70%  D1:SWEE   92%  D2:SWEE   92%  D3:SWEE   92%
+  t=185.1s  delivered=2  cov=71%  D1:SWEE   91%  D2:SWEE   91%  D3:SWEE   91%
+  t=190.1s  delivered=2  cov=73%  D1:SWEE   91%  D2:SWEE   91%  D3:SWEE   91%
+  t=195.1s  delivered=2  cov=75%  D1:SWEE   91%  D2:SWEE   91%  D3:SWEE   91%
+  t=200.1s  delivered=2  cov=76%  D1:SWEE   91%  D2:SWEE   91%  D3:SWEE   91%
+  t=205.1s  delivered=2  cov=78%  D1:SWEE   91%  D2:SWEE   91%  D3:SWEE   91%
+  t=210.1s  delivered=2  cov=79%  D1:SWEE   90%  D2:SWEE   90%  D3:SWEE   90%
+  t=215.1s  delivered=2  cov=80%  D1:SWEE   90%  D2:SWEE   90%  D3:SWEE   90%
+  t=220.1s  delivered=2  cov=81%  D1:SWEE   90%  D2:SWEE   90%  D3:SWEE   90%
+  t=225.1s  delivered=2  cov=82%  D1:SWEE   90%  D2:SWEE   90%  D3:SWEE   90%
+  t=230.1s  delivered=2  cov=84%  D1:SWEE   90%  D2:SWEE   90%  D3:SWEE   90%
+  t=235.1s  delivered=2  cov=86%  D1:SWEE   89%  D2:SWEE   89%  D3:SWEE   89%
+  t=240.1s  delivered=2  cov=88%  D1:SWEE   89%  D2:SWEE   89%  D3:SWEE   89%
+  t=245.1s  delivered=2  cov=90%  D1:SWEE   89%  D2:SWEE   89%  D3:SWEE   89%
+  t=250.1s  delivered=2  cov=92%  D1:SWEE   89%  D2:SWEE   89%  D3:SWEE   89%
+  t=255.1s  delivered=2  cov=92%  D1:SWEE   89%  D2:SWEE   89%  D3:SWEE   89%
+  t=260.1s  delivered=2  cov=93%  D1:SWEE   88%  D2:SWEE   88%  D3:SWEE   88%
+  t=265.1s  delivered=2  cov=94%  D1:SWEE   88%  D2:SWEE   88%  D3:SWEE   88%
+  t=270.1s  delivered=2  cov=94%  D1:SWEE   88%  D2:SWEE   88%  D3:SWEE   88%
+  t=275.1s  delivered=2  cov=94%  D1:SWEE   88%  D2:SWEE   88%  D3:SWEE   88%
+  t=280.1s  delivered=2  cov=95%  D1:SWEE   88%  D2:SWEE   88%  D3:SWEE   88%
+  t=285.1s  delivered=2  cov=95%  D1:SWEE   87%  D2:SWEE   87%  D3:SWEE   87%
+  t=290.1s  delivered=2  cov=96%  D1:SWEE   87%  D2:SWEE   87%  D3:SWEE   87%
+  t=295.1s  delivered=2  cov=96%  D1:SWEE   87%  D2:SWEE   87%  D3:SWEE   87%
+  t=300.1s  delivered=2  cov=96%  D1:SWEE   87%  D2:SWEE   87%  D3:SWEE   87%
+  t=305.0s  delivered=2  cov=97%  D1:SWEE   87%  D2:SWEE   87%  D3:SWEE   87%
+  t=310.0s  delivered=2  cov=97%  D1:SWEE   86%  D2:SWEE   86%  D3:SWEE   86%
+  t=315.0s  delivered=2  cov=97%  D1:SWEE   86%  D2:SWEE   86%  D3:SWEE   86%
+  t=320.0s  delivered=2  cov=97%  D1:SWEE   86%  D2:SWEE   86%  D3:SWEE   86%
+  t=325.0s  delivered=2  cov=97%  D1:SWEE   86%  D2:SWEE   86%  D3:SWEE   86%
+  t=330.0s  delivered=2  cov=98%  D1:SWEE   86%  D2:SWEE   86%  D3:SWEE   86%
+  t=335.0s  delivered=2  cov=98%  D1:SWEE   85%  D2:SWEE   85%  D3:SWEE   85%
+  t=340.0s  delivered=2  cov=98%  D1:SWEE   85%  D2:SWEE   85%  D3:SWEE   85%
+  t=345.0s  delivered=2  cov=98%  D1:SWEE   85%  D2:SWEE   85%  D3:SWEE   85%
+  t=350.0s  delivered=2  cov=98%  D1:SWEE   85%  D2:SWEE   85%  D3:SWEE   85%
+  t=355.0s  delivered=2  cov=98%  D1:SWEE   85%  D2:SWEE   85%  D3:SWEE   85%
+  t=360.0s  delivered=2  cov=98%  D1:SWEE   84%  D2:SWEE   84%  D3:SWEE   84%
+  t=365.0s  delivered=2  cov=98%  D1:SWEE   84%  D2:SWEE   84%  D3:SWEE   84%
+  t=370.0s  delivered=2  cov=98%  D1:SWEE   84%  D2:SWEE   84%  D3:SWEE   84%
+  t=375.0s  delivered=2  cov=99%  D1:SWEE   84%  D2:SWEE   84%  D3:SWEE   84%
+  t=380.0s  delivered=2  cov=99%  D1:SWEE   84%  D2:SWEE   84%  D3:SWEE   84%
+  t=385.0s  delivered=2  cov=99%  D1:SWEE   83%  D2:SWEE   83%  D3:SWEE   83%
+  t=390.0s  delivered=2  cov=100%  D1:RTH   83%  D2:RTH   83%  D3:RTH   83%
+  t=395.0s  delivered=2  cov=100%  D1:RTH   83%  D2:RTH   83%  D3:RTH   83%
+  t=400.0s  delivered=2  cov=100%  D1:RTH   83%  D2:RTH   83%  D3:RTH   83%
+  t=405.0s  delivered=2  cov=100%  D1:RTH   83%  D2:RTH   83%  D3:RTH   83%
+  t=410.0s  delivered=2  cov=100%  D1:RTH   82%  D2:RTH   82%  D3:RTH   82%
+  t=415.0s  delivered=2  cov=100%  D1:RTH   82%  D2:RTH   82%  D3:RTH   82%
+  t=420.0s  delivered=2  cov=100%  D1:RTH   82%  D2:RTH   82%  D3:RTH   82%
+  t=425.0s  delivered=2  cov=100%  D1:RTH   82%  D2:RTH   82%  D3:RTH   82%
+  t=430.0s  delivered=2  cov=100%  D1:RTH   82%  D2:RTH   82%  D3:RTH   81%
+  t=435.0s  delivered=2  cov=100%  D1:RTH   81%  D2:RTH   81%  D3:RTH   81%
+  t=440.0s  delivered=2  cov=100%  D1:RTH   81%  D2:RTH   81%  D3:RTH   81%
+  t=445.0s  delivered=2  cov=100%  D1:RTH   81%  D2:RTH   81%  D3:RTH   81%
+  t=450.0s  delivered=2  cov=100%  D1:RTH   81%  D2:RTH   81%  D3:RTH   81%
+  t=455.0s  delivered=2  cov=100%  D1:RTH   81%  D2:RTH   80%  D3:RTH   80%
+  t=460.0s  delivered=2  cov=100%  D1:RTH   80%  D2:RTH   80%  D3:RTH   80%
+  t=465.0s  delivered=2  cov=100%  D1:RTH   80%  D2:RTH   80%  D3:RTH   80%
+  t=470.0s  delivered=2  cov=100%  D1:RTH   80%  D2:RTH   80%  D3:RTH   80%
+  t=475.0s  delivered=2  cov=100%  D1:RTH   80%  D2:RTH   80%  D3:RTH   80%
+  t=480.0s  delivered=2  cov=100%  D1:RTH   80%  D2:RTH   80%  D3:RTH   80%
+  t=485.0s  delivered=2  cov=100%  D1:RTH   79%  D2:RTH   79%  D3:RTH   79%
+  t=490.0s  delivered=2  cov=100%  D1:RTH   79%  D2:RTH   79%  D3:RTH   79%
+  t=495.0s  delivered=2  cov=100%  D1:RTH   79%  D2:RTH   79%  D3:RTH   79%
+  t=500.0s  delivered=2  cov=100%  D1:RTH   79%  D2:RTH   79%  D3:LAND   79%
+  t=505.0s  delivered=2  cov=100%  D1:RTH   79%  D2:RTH   79%  D3:LAND   79%
+  t=510.0s  delivered=2  cov=100%  D1:RTH   78%  D2:RTH   78%  D3:LAND   79%
+  t=515.0s  delivered=2  cov=100%  D1:RTH   78%  D2:RTH   78%  D3:LAND   79%
+  t=520.0s  delivered=2  cov=100%  D1:RTH   78%  D2:RTH   78%  D3:LAND   79%
+  t=525.0s  delivered=2  cov=100%  D1:RTH   78%  D2:RTH   78%  D3:LAND   79%
+  t=530.0s  delivered=2  cov=100%  D1:RTH   78%  D2:RTH   78%  D3:LAND   79%
+  t=535.0s  delivered=2  cov=100%  D1:RTH   77%  D2:LAND   78%  D3:LAND   79%
+  t=540.0s  delivered=2  cov=100%  D1:RTH   77%  D2:LAND   78%  D3:LAND   79%
+  t=545.0s  delivered=2  cov=100%  D1:RTH   77%  D2:LAND   78%  D3:LAND   79%
+  t=550.0s  delivered=2  cov=100%  D1:RTH   77%  D2:LAND   78%  D3:LAND   79%
+  t=555.0s  delivered=2  cov=100%  D1:RTH   77%  D2:LAND   78%  D3:LAND   79%
+  t=560.0s  delivered=2  cov=100%  D1:RTH   76%  D2:LAND   78%  D3:LAND   79%
+  t=565.0s  delivered=2  cov=100%  D1:RTH   76%  D2:LAND   78%  D3:LAND   79%
+report written to /home/claude/footage/sysA_coco3/
+
+Mission log
+    0.0s  [   start]  Mission armed: 0 possible survivors, 3 drones
+   42.4s  [    task]  D2 queued S2 (queue 1)
+   42.4s  [    task]  D2 queued S1 (queue 2)
+   46.0s  [    task]  D2 queued S3 (queue 3)
+   49.2s  [    task]  D2 queued S5 (queue 4)
+   74.7s  [  rescue]  S3 kit unverified by D2 (D2#1, 3 kits left)
+   74.7s  [  energy]  D2: low hop to S5 (no climb to cruise and back)
+   84.7s  [ confirm]  D2: nobody at S5 on 3 low looks -- rejected, kit kept
+   94.0s  [    task]  D2 queued S6 (queue 3)
+  106.0s  [ confirm]  D2: nobody at S6 on 2 low looks -- rejected, kit kept
+  126.3s  [  rescue]  S2 kit unverified by D2 (D2#2, 2 kits left)
+  126.3s  [  energy]  D2: low hop to S1 (no climb to cruise and back)
+  136.2s  [ confirm]  D2: nobody at S1 on 3 low looks -- rejected, kit kept
+  144.4s  [    task]  D2 queued S7 (queue 1)
+  172.8s  [ confirm]  D2: nobody at S7 on 3 low looks -- rejected, kit kept
+  495.5s  [    land]  D3 landed
+  532.0s  [    land]  D2 landed
+  567.7s  [    land]  D1 landed
+  567.7s  [    done]  All drones down at 568s, 2 kits delivered
+
+Result: complete  delivered 2 kits  coverage 100%  drones up 3/3
+
+[mission_day 15:18:50] fly.py exited with 0 after 590 s
+
+[mission_day 15:18:50] report: complete, 2 kits delivered, coverage 100 %, 9 geotags, 567.7 s
+
+Everything for the judges is in /home/claude/footage/sysA_coco3

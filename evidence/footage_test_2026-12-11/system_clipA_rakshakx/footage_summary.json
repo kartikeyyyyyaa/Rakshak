@@ -1,0 +1,32 @@
+{
+ "drones": {
+  "D1": {
+   "frames": 169,
+   "boxes": 173,
+   "frames_per_box": 0.98,
+   "mean_conf": 0.359,
+   "agent": "D1: {'frames': 167, 'fixes_sent': 0, 'messages': 0, 'no_pose': 0, 'out_of_view': 167}"
+  },
+  "D2": {
+   "frames": 165,
+   "boxes": 169,
+   "frames_per_box": 0.98,
+   "mean_conf": 0.36,
+   "agent": "D2: {'frames': 163, 'fixes_sent': 28, 'messages': 19, 'no_pose': 0, 'out_of_view': 138}"
+  },
+  "D3": {
+   "frames": 163,
+   "boxes": 168,
+   "frames_per_box": 0.97,
+   "mean_conf": 0.361,
+   "agent": "D3: {'frames': 162, 'fixes_sent': 53, 'messages': 43, 'no_pose': 0, 'out_of_view': 112}"
+  }
+ },
+ "mission": {
+  "outcome": "complete",
+  "time_s": 567.0,
+  "coverage": 100,
+  "geotags": 4,
+  "kits": 0
+ }
+}

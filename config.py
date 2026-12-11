@@ -135,6 +135,10 @@ LAND_S = 0.0                 # extra seconds to descend and land on the pad (rea
 # Detector classes that mean "a person" (all others -- boat, buoy, car ... from a
 # multi-class model such as SeaDronesSee or COCO -- are ignored by PerceptionLink).
 PERSON_CLASSES = (0,)
+CONFIRM_MAX_AGE_S = 3.0      # s; a confirm look uses confirm frames at most this old (3 fps camera;
+                             # flight profiles for slow desktop detectors raise it)
+MIN_PROJECT_ALT = 10.0       # m; frames taken lower than this make no geotags (pad, take-off,
+                             # landing; the confirm look is at 15 m, the release at 4 m)
 
 # Task leases: an awarded survivor is held by one drone only while that drone is
 # making progress. Lease = LEASE_BASE_S + LEASE_TRAVEL_FACTOR x its travel time,

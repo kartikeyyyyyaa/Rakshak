@@ -32,6 +32,9 @@ from tools.fc_setup import fleet_battery, read_all  # noqa: E402
 PREARM_BIT = 0x10000000          # MAV_SYS_STATUS_PREARM_CHECK
 
 
+MIN_FPS = 2.5            # detector frames/s needed for GO (main() may lower it for desktop tests)
+SPEED = None             # WP_SPD the autopilots were set to (fc_setup --speed); None = default 10
+
 def check_drone(m, did, k, n, cells, cap, agent_udp=None, link="mavlink", listen_s=6.0):
     from pymavlink import mavutil
     mav = mavutil.mavlink
@@ -98,7 +101,7 @@ def check_drone(m, did, k, n, cells, cap, agent_udp=None, link="mavlink", listen
         res["battery"] = (per >= 4.0, f"{batt:.2f} V = {per:.2f} V/cell ({cells}S)")
     else:
         res["battery"] = (True, f"{batt:.2f} V (give --cells or fill hardware/fleet.json to check)")
-    rows = fp.compare(fp.settings_for(k, n, cells, cap), read_all(m, timeout=30))
+    rows = fp.compare(fp.settings_for(k, n, cells, cap, speed=SPEED), read_all(m, timeout=30))
     bad = [r for r in rows if r.status in ("differs", "missing", "check-failed")]
     res["settings"] = (not bad, "all as required" if not bad else
                        "; ".join(f"{r.param or r.key} has {r.have} want {r.want}" for r in bad[:4]) +
@@ -109,9 +112,9 @@ def check_drone(m, did, k, n, cells, cap, agent_udp=None, link="mavlink", listen
         res["perception"] = (False, f"no drone-agent status over {link} (is rakshak-agent@{did} running?)")
     else:
         fps = st.get("fps")
-        ok = st["state"] == "ok" and (fps is None or fps >= 2.5)
+        ok = st["state"] == "ok" and (fps is None or fps >= MIN_FPS)
         res["perception"] = (ok, f"{st['state']}, model {st['model'] or '?'}, "
-                                 f"{st['frames']} frames" + (f", {fps:.1f} fps" if fps else ""))
+                                 f"{st['frames']} frames" + (f", {fps:.2f} fps" if fps is not None else ""))
         # informational: a missing switch or video link does not block the flight
         res["kit switch"] = (True, "no sensor fitted (jams found by the camera only)"
                              if st.get("bay") is None else f"fitted, {st['bay']} kits counted out")
@@ -135,12 +138,16 @@ def _agent_msg(payload, did):
         return
     now = time.monotonic()
     prev = _AGENT.get(did)
+    # frame rate over everything heard so far (>= 2 s), not between two status
+    # messages: those come once a second, so a slow detector would read 0 fps
+    first = (prev or {}).get("first")
+    if first is None or msg["frames"] < first[1]:
+        first = (now, msg["frames"])
     fps = None
-    if prev and now > prev["t"] and msg["frames"] >= prev["frames"]:
-        fps = (msg["frames"] - prev["frames"]) / (now - prev["t"])
+    if now - first[0] >= 2.0:
+        fps = (msg["frames"] - first[1]) / (now - first[0])
     _AGENT[did] = dict(state=msg["state"], model=msg["model"], frames=msg["frames"], t=now,
-                       fps=fps if fps is not None else (prev or {}).get("fps"),
-                       bay=msg.get("bay"), video=msg.get("video"))
+                       fps=fps, first=first, bay=msg.get("bay"), video=msg.get("video"))
 
 
 def main(argv=None):
@@ -156,7 +163,15 @@ def main(argv=None):
                                       "autopilot fence first, as fly.py does, so pre-arm sees it")
     ap.add_argument("--baud", type=int, default=57600)
     ap.add_argument("--json", help="save the result here")
+    ap.add_argument("--speed", type=float, help="cruise m/s set with fc_setup --speed (default 10)")
+    ap.add_argument("--min-fps", type=float, default=2.5,
+                    help="detector frame rate needed for GO (2.5 = scout at 40 m with the AI HAT; "
+                         "lower only for desktop tests on a CPU)")
     a = ap.parse_args(argv)
+    global MIN_FPS, SPEED
+    MIN_FPS, SPEED = a.min_fps, a.speed
+    if MIN_FPS < 2.5:
+        print(f"NOTE: detector frame-rate limit lowered to {MIN_FPS} fps (desktop test, not for flight)")
     from pymavlink import mavutil
     import socket
     urls = a.connect.split(",")

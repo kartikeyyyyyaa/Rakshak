@@ -164,7 +164,7 @@ class Swarm:
                 mesh.send(d.id, "ALL", "DROP",
                           f"kit released for {head or '?'}, {d.kits} left")
 
-        traffic_mod.update_low(w.drones)      # who has climbed back to cruise height
+        traffic_mod.update_low(w.drones, w.t)      # who has climbed back to cruise height
 
         # 5. reconcile tasks; re-plan when peers declare a drone lost
         self._reconcile()

@@ -22,7 +22,7 @@ import statistics as st
 import config
 
 KEYS = ("SPEED", "DRAIN_BASE", "PHASE_POWER", "DESCEND_TO_CONFIRM_S", "DESCEND_TO_RELEASE_S",
-        "CLIMB_AFTER_DROP_S", "LAND_S", "RESERVE", "RETURN_MARGIN")
+        "CLIMB_AFTER_DROP_S", "LAND_S", "RESERVE", "RETURN_MARGIN", "CONFIRM_MAX_AGE_S")
 DEFAULT_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                             "hardware", "flight_profile.json")
 
@@ -87,6 +87,10 @@ def load(path):
 
 
 REAL_RESERVE = config.FC_LOW_PCT + 3.0   # land above the Pixhawk's own low-battery RTL
+# config.py's clock limits are for the time-compressed simulator (8 / 10 min). A real
+# mission gets the rulebook's 30 minutes: recall at 25 so everyone is down in time.
+REAL_TIMES = dict(MAX_TIME=float(config.MISSION_MAX_S),
+                  MISSION_SOFT_LIMIT=float(config.MISSION_MAX_S) - 300.0)
 
 
 def apply(profile):
@@ -95,6 +99,10 @@ def apply(profile):
     otherwise the Pixhawk's low-battery RTL would take the drone home on its own
     and bypass the pad queue."""
     changed = {}
+    for k, v in REAL_TIMES.items():
+        new = profile.get(k, v)
+        changed[k] = (getattr(config, k), new)
+        setattr(config, k, new)
     if "RESERVE" not in profile:
         changed["RESERVE"] = (config.RESERVE, REAL_RESERVE)
         config.RESERVE = REAL_RESERVE

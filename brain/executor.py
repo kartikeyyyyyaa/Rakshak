@@ -146,19 +146,42 @@ def _deliver(drone, world, registry, coverage, dt):
                 _end_hop(drone, world)
                 return
         drone.act = f"Low hop to {t.id} at {config.CONFIRM_ALT:.0f} m (+{len(drone.queue)-1} queued)"
-    if world.move_toward(drone, *_inside(t.x, t.y), dt):
-        # two survivors close together can pull two drones down side by side:
-        # only one drone may be low in the same spot, the other waits above
-        busy = next((o for o in world.drones if o is not drone and o.flying
-                     and (o.state == "DROP" or getattr(o, "low_hop", False))
-                     and ((o.x - drone.x) ** 2 + (o.y - drone.y) ** 2) ** 0.5 < config.SEP_PLAN), None)
+    tx, ty = _inside(t.x, t.y)
+    # Near the drop point, before going any closer: two survivors close together
+    # can pull two drones down side by side. Only one drone may be low around a
+    # drop point, and nobody may be beside a drone while it goes down or climbs
+    # out -- wait clear while another drone is low within SEP_PLAN of us or of the
+    # drop point, or any drone is within SEPARATION_MIN of either.
+    if ((tx - drone.x) ** 2 + (ty - drone.y) ** 2) ** 0.5 < config.SEP_PLAN + 10.0:
+        busy = _blocking(drone, world, tx, ty)
         if busy is not None:
             if getattr(drone, "low_hop", False):
                 _end_hop(drone, world)               # never wait low next to another low drone
                 return
-            drone.act = f"Waiting above: {busy.id} is low nearby"
+            drone.act = f"Waiting clear of {busy.id}"
             drone.waiting_on = (busy.id, world.t)     # the low drone must not wait for us
+            # Wait out of the way: leave the SEP_PLAN zone of EVERY low drone (so each
+            # can climb out -- otherwise three drones can wait on each other in a
+            # circle), and keep SEPARATION_MIN + 2 m from drones at our height (the
+            # lower id keeps its place when two arrive at neighbouring points).
+            rx = ry = 0.0
+            for o in world.drones:
+                if o is drone or not o.flying:
+                    continue
+                dx, dy = drone.x - o.x, drone.y - o.y
+                dd = (dx * dx + dy * dy) ** 0.5
+                low = o.state == "DROP" or getattr(o, "low_hop", False) or getattr(o, "low", False)
+                if (low and dd < config.SEP_PLAN + 1.0) or (
+                        not low and dd < config.SEPARATION_MIN + 2.0 and o.id < drone.id):
+                    ux, uy = (dx / dd, dy / dd) if dd > 0.1 else (1.0, 0.0)
+                    rx, ry = rx + ux, ry + uy
+            rn = (rx * rx + ry * ry) ** 0.5
+            if rn > 1e-6:
+                world.move_toward(drone, *_inside(drone.x + 5.0 * rx / rn, drone.y + 5.0 * ry / rn), dt)
+            else:
+                world.move_toward(drone, drone.x, drone.y, dt)      # hold here
             return
+    if world.move_toward(drone, tx, ty, dt):
         drone.state = "DROP"
         drone.phase = "CONFIRM"
         # after a low hop the drone is already at the confirm height
@@ -483,6 +506,19 @@ def _vt(world, seconds):
     return 0.0 if getattr(world, "real_altitude", False) else seconds
 
 
+def _blocking(drone, world, tx, ty):
+    """Another drone that must be clear before this one descends at (tx, ty)."""
+    for o in world.drones:
+        if o is drone or not o.flying:
+            continue
+        d = min(((o.x - drone.x) ** 2 + (o.y - drone.y) ** 2) ** 0.5,
+                ((o.x - tx) ** 2 + (o.y - ty) ** 2) ** 0.5)
+        low = o.state == "DROP" or getattr(o, "low_hop", False) or getattr(o, "low", False)
+        if (low and d < config.SEP_PLAN) or d < config.SEPARATION_MIN:
+            return o
+    return None
+
+
 def _can_hop(drone, world, registry):
     """May this drone go to its next queued survivor at the confirm height?
     Only if it is close (LOW_HOP_R), the straight line stays inside the fence,
@@ -504,8 +540,11 @@ def _can_hop(drone, world, registry):
     for o in world.drones:
         if o is drone or not o.flying:
             continue
+        d = ((o.x - nx) ** 2 + (o.y - ny) ** 2) ** 0.5
         if (o.state == "DROP" or getattr(o, "low", False) or getattr(o, "low_hop", False)) and \
-                ((o.x - nx) ** 2 + (o.y - ny) ** 2) ** 0.5 < config.SEP_PLAN:
+                d < config.SEP_PLAN:
+            return False
+        if d < config.SEP_PLAN:        # a drone up there: the hop would end climbing beside it
             return False
     return True
 

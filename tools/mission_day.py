@@ -32,6 +32,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def build_commands(a, out):
     py = sys.executable
     pre = [py, os.path.join(ROOT, "tools", "preflight.py"), "--connect", a.connect,
+           "--min-fps", str(a.min_fps)] + (["--speed", str(a.speed)] if a.speed else []) + [
            "--link", a.link, "--baud", str(a.baud), "--json", os.path.join(out, "preflight.json")]
     if a.mission:
         pre += ["--mission", a.mission]
@@ -96,6 +97,9 @@ def main(argv=None):
     ap.add_argument("--alt", type=float, default=40.0)
     ap.add_argument("--gcs", type=int, default=8080, help="GCS port (0 = no GCS)")
     ap.add_argument("--max-time", type=float)
+    ap.add_argument("--speed", type=float, help="cruise m/s if fc_setup --speed was used (pre-flight checks it)")
+    ap.add_argument("--min-fps", type=float, default=2.5,
+                    help="pre-flight detector frame rate for GO (lower only for desktop tests)")
     ap.add_argument("--profile", help="flight profile (default hardware/flight_profile.json if present)")
     ap.add_argument("--out", help="run folder (default runs/<date-time>)")
     ap.add_argument("--yes", action="store_true", help="no GO prompt (SITL / rehearsal)")

@@ -89,23 +89,41 @@ class ImageFolderSource:
 
 
 class VideoFileSource:
-    """Replay a recorded flight video."""
+    """Replay a recorded flight video.
 
-    def __init__(self, path, fps=None):
+    realtime: deliver frames at `fps` of wall-clock time, like a live camera
+    (otherwise as fast as they can be read). loop: start again at the end, so
+    a short clip can stand in for a camera during a whole (SITL) mission."""
+
+    def __init__(self, path, fps=None, realtime=False, loop=False):
         import cv2
-        self.cap = cv2.VideoCapture(str(path))
+        self.path, self.realtime, self.loop = str(path), realtime, loop
+        self.cap = cv2.VideoCapture(self.path)
         if not self.cap.isOpened():
             raise FileNotFoundError(path)
         src_fps = self.cap.get(cv2.CAP_PROP_FPS) or 30
         self.step = max(1, round(src_fps / fps)) if fps else 1
+        self.period = 1.0 / fps if (fps and realtime) else 0.0
 
     def __iter__(self):
+        import cv2
         i = 0
+        nxt = time.monotonic()
         while True:
             ok, frame = self.cap.read()
             if not ok:
-                return
+                if not self.loop:
+                    return
+                self.cap.release()
+                self.cap = cv2.VideoCapture(self.path)
+                i = 0
+                continue
             if i % self.step == 0:
+                if self.period:
+                    now = time.monotonic()
+                    if nxt > now:
+                        time.sleep(nxt - now)
+                    nxt = max(nxt + self.period, time.monotonic() - self.period)
                 yield frame, time.monotonic()
             i += 1
 

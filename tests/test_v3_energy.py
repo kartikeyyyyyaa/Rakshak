@@ -252,12 +252,15 @@ class TestProfileAndSpeed(unittest.TestCase):
         self.assertAlmostEqual(p["LAND_S"], 39.1, places=1)
         self.assertAlmostEqual(p["PHASE_POWER"]["hover"], 0.933, places=2)
         self.assertLess(p["DRAIN_BASE"], 0.30)
-        keep = {k: getattr(config, k) for k in profile.KEYS}
+        keep = {k: getattr(config, k) for k in profile.KEYS + tuple(profile.REAL_TIMES)}
         try:
             profile.apply(p)
             self.assertEqual(config.LAND_S, p["LAND_S"])
             # without RESERVE the brain lands above the Pixhawk's own low-battery RTL
             self.assertGreater(config.RESERVE, config.FC_LOW_PCT)
+            # and the rulebook's 30 minutes, not the simulator's 8-minute recall
+            self.assertEqual(config.MAX_TIME, config.MISSION_MAX_S)
+            self.assertEqual(config.MISSION_SOFT_LIMIT, config.MISSION_MAX_S - 300)
         finally:
             for k, v in keep.items():
                 setattr(config, k, v)

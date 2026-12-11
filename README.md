@@ -51,6 +51,9 @@ own and leaves geotags and the report in `runs/<date-time>/`. Checklist: [docs/M
 python tools/mission_day.py --connect COM5,COM6,COM7 --mission missions/<organiser file>.plan --cells 4 --capacity 5200
 ```
 
+Real footage: `tools/footage_view.py` (what the detector sees in any video) and `tools/footage_mission.py`
+(the whole system on recorded footage): see [docs/FOOTAGE_TEST.md](docs/FOOTAGE_TEST.md).
+
 Battery planning uses `hardware/flight_profile.json` (real speed, drain per flight phase, leg times),
 made from a test flight with `python -m fieldtest.flight_log <logs>.BIN --profile hardware/flight_profile.json`.
 Best cruise speed for battery: `python tools/optimal_speed.py` (estimate), confirmed by the speed sweep

@@ -1,0 +1,12 @@
+{
+ "video": "clipA_punjab_boat.mp4",
+ "weights": "yolo26n.pt",
+ "gsd_cm": 3.2,
+ "conf_threshold": 0.25,
+ "frames": 153,
+ "frames_with_person": 145,
+ "boxes": 296,
+ "conf_median": 0.457,
+ "conf_max": 0.821,
+ "ms_per_frame": 1577
+}

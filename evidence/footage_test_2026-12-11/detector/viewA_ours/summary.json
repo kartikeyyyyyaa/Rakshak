@@ -1,0 +1,12 @@
+{
+ "video": "clipA_punjab_boat.mp4",
+ "weights": "selected.pt",
+ "gsd_cm": 3.2,
+ "conf_threshold": 0.25,
+ "frames": 153,
+ "frames_with_person": 114,
+ "boxes": 158,
+ "conf_median": 0.363,
+ "conf_max": 0.573,
+ "ms_per_frame": 1425
+}

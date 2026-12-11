@@ -65,7 +65,8 @@ def main():
     ap.add_argument("--survivors", type=int, default=6, help="--fake only")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--kill", action="append", help="disable a drone, e.g. D2@20")
-    ap.add_argument("--max-time", type=float, default=config.MAX_TIME)
+    ap.add_argument("--max-time", type=float, default=None,
+                    help="hard stop, s (default config.MAX_TIME; 30 min with a flight profile)")
     ap.add_argument("--realtime", action="store_true",
                     help="pace the loop at wall-clock time (always on for --mavlink)")
     args = ap.parse_args()
@@ -175,7 +176,8 @@ def main():
     prev = {d.id: (d.state, d.kits) for d in world.drones}
     aborted_sent, next_status = False, 0.0
     try:
-        while not swarm.ended and world.t < args.max_time:
+        max_time = args.max_time or config.MAX_TIME
+        while not swarm.ended and world.t < max_time:
             tick = time.monotonic()
             fc.poll()
             world.sync()
@@ -214,6 +216,17 @@ def main():
         fc.close()
         return
 
+    if not swarm.ended and not args.fake:
+        # hard time limit with drones still up: hand each one to its autopilot's RTL
+        # (own height layer) rather than leaving it hovering at its last waypoint
+        print(f"\nHARD TIME LIMIT {max_time:.0f} s -- sending every airborne vehicle RTL")
+        world._log("failsafe", "hard time limit: autopilot RTL for every airborne drone")
+        for d in world.drones:
+            if d.state not in ("LANDED", "DEAD"):
+                try:
+                    fc.rtl(d.id)
+                except Exception as e:
+                    print(f"  {d.id}: RTL failed: {e}")
     # let everyone finish landing
     for _ in range(600):
         fc.poll()

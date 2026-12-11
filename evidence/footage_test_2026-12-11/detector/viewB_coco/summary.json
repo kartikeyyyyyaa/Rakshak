@@ -1,0 +1,12 @@
+{
+ "video": "clipB_india_crowd.mp4",
+ "weights": "yolo26n.pt",
+ "gsd_cm": 3.0,
+ "conf_threshold": 0.25,
+ "frames": 78,
+ "frames_with_person": 28,
+ "boxes": 912,
+ "conf_median": 0.448,
+ "conf_max": 0.862,
+ "ms_per_frame": 1349
+}

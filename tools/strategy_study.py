@@ -30,6 +30,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import config  # noqa: E402
 
 STUDY = dict(SPEED=10.0, DRAIN_BASE=0.111, RESERVE=28.0, DETECT=26.0,
+             MISSION_SOFT_LIMIT=config.MISSION_MAX_S - 300.0,   # real recall at 25 min, not the sim's 8
              LANE_FACTOR=1.6, MAX_TIME=config.MISSION_MAX_S,
              DESCEND_TO_CONFIRM_S=12.5, DESCEND_TO_RELEASE_S=7.3,
              CLIMB_AFTER_DROP_S=14.4, LAND_S=15.0)

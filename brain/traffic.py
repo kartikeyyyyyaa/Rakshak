@@ -39,7 +39,12 @@ def is_low(d):
     return d.state == "DROP" or getattr(d, "low", False)
 
 
-def update_low(drones):
+def _waits_for(o, d, t=None, fresh=1.0):
+    w = getattr(o, "waiting_on", None)
+    return w is not None and w[0] == d.id and (t is None or t - w[1] <= fresh)
+
+
+def update_low(drones, t=None):
     """After each tick: DROP makes a drone low; it climbs back (low cleared) only
     when no drone at cruise height is within SEP_PLAN horizontally."""
     for d in drones:
@@ -50,8 +55,11 @@ def update_low(drones):
             if not d.flying:
                 d.low = False
                 continue
-            busy = any(o is not d and o.flying and not is_low(o) and
-                       math.hypot(o.x - d.x, o.y - d.y) < config.SEP_PLAN for o in drones)
+            # a drone waiting for THIS one to climb away does not hold it down
+            # (same rule as executor._traffic_above; otherwise both wait forever)
+            busy = any(o is not d and o.flying and not is_low(o)
+                       and not _waits_for(o, d, t)
+                       and math.hypot(o.x - d.x, o.y - d.y) < config.SEP_PLAN for o in drones)
             if not busy:
                 d.low = False
 
@@ -107,6 +115,8 @@ class TrafficManager:
         self.conflicts = 0          # conflicts predicted (for the report)
         self.resolutions = []       # (t, yielder, other, action, d_cpa)
         self.min_sep = float("inf") # closest actual pair distance seen
+        self.min_sep_away = float("inf")  # same, with both drones away from the pad
+                                          # (the pad itself is sequenced by slots)
 
     # --- per tick ------------------------------------------------------
     def step(self, world, lost=()):
@@ -122,6 +132,9 @@ class TrafficManager:
                     continue
                 sep = math.hypot(a.x - b.x, a.y - b.y)
                 self.min_sep = min(self.min_sep, sep)
+                hx, hy = config.HOME
+                if min(math.hypot(a.x - hx, a.y - hy), math.hypot(b.x - hx, b.y - hy)) > config.PAD_APPROACH_R:
+                    self.min_sep_away = min(self.min_sep_away, sep)
                 # both low over survivors at the same time is handled by priority too
                 t, dmin = cpa(a.x, a.y, a.vx, a.vy, b.x, b.y, b.vx, b.vy)
                 if dmin >= config.SEP_PLAN:
@@ -202,4 +215,6 @@ class TrafficManager:
         return {"conflicts_predicted": self.conflicts,
                 "resolutions": len(self.resolutions),
                 "min_separation_m": None if self.min_sep == float("inf")
-                else round(self.min_sep, 1)}
+                else round(self.min_sep, 1),
+                "min_separation_away_from_pad_m": None if self.min_sep_away == float("inf")
+                else round(self.min_sep_away, 1)}

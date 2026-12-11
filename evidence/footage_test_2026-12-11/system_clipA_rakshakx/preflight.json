@@ -1,0 +1,116 @@
+{
+ "go": true,
+ "drones": {
+  "D1": {
+   "go": true,
+   "checks": {
+    "link": {
+     "ok": true,
+     "detail": "STABILIZE, disarmed"
+    },
+    "gps": {
+     "ok": true,
+     "detail": "fix 6, 10 sats, HDOP 1.21"
+    },
+    "battery": {
+     "ok": true,
+     "detail": "12.60 V = 4.20 V/cell (3S)"
+    },
+    "settings": {
+     "ok": true,
+     "detail": "all as required"
+    },
+    "prearm": {
+     "ok": true,
+     "detail": "passing"
+    },
+    "perception": {
+     "ok": true,
+     "detail": "ok, model selected, 18 frames, 0.40 fps"
+    },
+    "kit switch": {
+     "ok": true,
+     "detail": "no sensor fitted (jams found by the camera only)"
+    },
+    "video": {
+     "ok": true,
+     "detail": "not forwarded (telemetry radio only: GCS shows no live video)"
+    }
+   }
+  },
+  "D2": {
+   "go": true,
+   "checks": {
+    "link": {
+     "ok": true,
+     "detail": "STABILIZE, disarmed"
+    },
+    "gps": {
+     "ok": true,
+     "detail": "fix 6, 10 sats, HDOP 1.21"
+    },
+    "battery": {
+     "ok": true,
+     "detail": "12.60 V = 4.20 V/cell (3S)"
+    },
+    "settings": {
+     "ok": true,
+     "detail": "all as required"
+    },
+    "prearm": {
+     "ok": true,
+     "detail": "passing"
+    },
+    "perception": {
+     "ok": true,
+     "detail": "ok, model selected, 20 frames, 0.40 fps"
+    },
+    "kit switch": {
+     "ok": true,
+     "detail": "no sensor fitted (jams found by the camera only)"
+    },
+    "video": {
+     "ok": true,
+     "detail": "not forwarded (telemetry radio only: GCS shows no live video)"
+    }
+   }
+  },
+  "D3": {
+   "go": true,
+   "checks": {
+    "link": {
+     "ok": true,
+     "detail": "STABILIZE, disarmed"
+    },
+    "gps": {
+     "ok": true,
+     "detail": "fix 6, 10 sats, HDOP 1.21"
+    },
+    "battery": {
+     "ok": true,
+     "detail": "12.60 V = 4.20 V/cell (3S)"
+    },
+    "settings": {
+     "ok": true,
+     "detail": "all as required"
+    },
+    "prearm": {
+     "ok": true,
+     "detail": "passing"
+    },
+    "perception": {
+     "ok": true,
+     "detail": "ok, model selected, 23 frames, 0.20 fps"
+    },
+    "kit switch": {
+     "ok": true,
+     "detail": "no sensor fitted (jams found by the camera only)"
+    },
+    "video": {
+     "ok": true,
+     "detail": "not forwarded (telemetry radio only: GCS shows no live video)"
+    }
+   }
+  }
+ }
+}

@@ -79,11 +79,16 @@ def _preview(frame, dets, width, quality):
 
 
 def run(cfg, drone, role, source=None, weights=None, height=None, max_frames=None,
-        backend=None):
-    """Run the loop; returns the number of frames processed (replay mode)."""
+        backend=None, realtime=False, loop=False, footage_gsd_cm=None):
+    """Run the loop; returns the number of frames processed (replay mode).
+
+    realtime / loop: replay a video like a live camera (see VideoFileSource).
+    footage_gsd_cm: the video's own ground sample distance, for footage shot at
+    an unknown height; the frame role still follows the live height updates."""
     res = {}
     try:
-        return _run(cfg, drone, role, source, weights, height, max_frames, backend, res)
+        return _run(cfg, drone, role, source, weights, height, max_frames, backend, res,
+                    realtime, loop, footage_gsd_cm)
     finally:
         for k in ("sock", "log"):
             try:
@@ -99,7 +104,8 @@ def frame_role(role, height_agl_m, split=27.5):
     return "confirm" if height_agl_m is not None and height_agl_m < split else "scout"
 
 
-def _run(cfg, drone, role, source, weights, height, max_frames, backend, res):
+def _run(cfg, drone, role, source, weights, height, max_frames, backend, res,
+         realtime=False, loop=False, footage_gsd_cm=None):
     import cv2
     from rakshak_ml.runtime.backends import load_backend
     from rakshak_ml.runtime.sources import ImageFolderSource, PiCameraSource, VideoFileSource
@@ -161,12 +167,12 @@ def _run(cfg, drone, role, source, weights, height, max_frames, backend, res):
             elif Path(source).is_dir():
                 src = ImageFolderSource(source, fps=cc["fps"] if max_frames is None else None)
             else:
-                src = VideoFileSource(source, fps=cc["fps"])
+                src = VideoFileSource(source, fps=cc["fps"], realtime=realtime, loop=loop)
             send(schema.status_msg(drone, role, "ok", "started", time.monotonic()))
             for frame, t_exp in src:
                 stage = "infer"
                 t0 = time.perf_counter()
-                gsd = frame_gsd_cm(hl.height, frame.shape[1], cc["hfov_deg"])
+                gsd = footage_gsd_cm or frame_gsd_cm(hl.height, frame.shape[1], cc["hfov_deg"])
                 dets = det.detect(frame, gsd_cm=gsd)
                 st = dict(det.last_stats)
                 st["total"] = round((time.perf_counter() - t0) * 1e3, 2)
@@ -225,9 +231,19 @@ def main():
     ap.add_argument("--weights", help="override detector.weights")
     ap.add_argument("--height", type=float, help="height above ground, m (override)")
     ap.add_argument("--max-frames", type=int)
+    ap.add_argument("--realtime", action="store_true", help="video: play at the camera fps in real time")
+    ap.add_argument("--loop", action="store_true", help="video: start again at the end")
+    ap.add_argument("--footage-gsd", type=float, metavar="CM",
+                    help="video shot at an unknown height: its cm/px (the role still follows height)")
+    ap.add_argument("--port", type=int, help="override output.udp_port (detections); "
+                    "height on port+2, preview on port+1")
     a = ap.parse_args()
     cfg = yaml.safe_load(Path(a.config).read_text())
-    n = run(cfg, a.drone, a.role, a.source, a.weights, a.height, a.max_frames)
+    if a.port:
+        cfg["output"]["udp_port"] = a.port
+        cfg["output"]["preview_udp_port"] = a.port + 1
+    n = run(cfg, a.drone, a.role, a.source, a.weights, a.height, a.max_frames,
+            realtime=a.realtime, loop=a.loop, footage_gsd_cm=a.footage_gsd)
     print(f"processed {n} frames")
 
 

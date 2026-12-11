@@ -20,14 +20,16 @@ python tools/strategy_study.py --seeds 20 --from-log evidence/flight_log_sitl_20
 
 | Strategy | Mission mean, 9 Dec → 10 Dec | Score | Lowest battery left |
 | --- | --- | --- | --- |
-| **S1: 3 all-rounders** | **470 s → 429 s** (7:50 → 7:08; worst 504 s → 468 s) | 586.6 → 595.1 | 37 % → 44 % |
+| **S1: 3 all-rounders** | **470 s → 428 s** (7:50 → 7:08; worst 504 s → 468 s) | 586.6 → 594.5 | 37 % → 44 % |
 | S4: search first, then deliver | 496 s → 430 s | 587.6 → 592.0 | 33 % → 43 % |
-| S6: own lanes, then deliver | 521 s → 453 s | 587.6 → 593.4 | 31 % → 39 % |
-| S5: 2 all-rounders + 1 delivery | 545 s → 498 s | 581.1 → 588.4 | 27 % → 35 % |
-| S3: 1 scout + 2 delivery | 582 s → 548 s | 584.5 → 592.8 | 9 % → 27 % |
-| S2: 2 scouts + 1 delivery (12 kits) | 432 s → 347 s | 519.4 → 481.3 | **4 % → 33 %** |
+| S6: own lanes, then deliver | 521 s → 453 s | 587.6 → 593.6 | 31 % → 42 % |
+| S5: 2 all-rounders + 1 delivery | 545 s → 493 s | 581.1 → 589.2 | 27 % → 38 % |
+| S3: 1 scout + 2 delivery | 582 s → 536 s | 584.5 → 591.2 | 9 % → 29 % |
+| S2: 2 scouts + 1 delivery (12 kits) | 432 s → 347 s | 519.4 → 476.1 | **4 % → 32 %** |
 
 S1 is still the fastest plan that kits everyone: 20 of 20 layouts, all inside the 15-minute bonus.
+The study now recalls at 25 minutes, as a real flight does (`flight/profile.py`); it used to recall at
+the simulator's 8 minutes, which cut the slower strategies short. S1 is unaffected.
 
 S2 shows what the new energy accounting is for. One drone carrying 12 kits is heavy, and each delivery costs about 40 s of descending and climbing. The old planner ignored that and flew the drone down to 4 %. The new planner sees the cost and stops taking survivors it cannot serve and still land with the reserve.
 

@@ -193,9 +193,37 @@ class DroneAgent:
             self._send_frame(msg)
         self._waiting = keep
 
+    # --- test mode: recorded footage placed at one spot in the field ----------
+    def place_footage(self, lat, lon, radius_m=30.0):
+        """TEST ONLY (tools/footage_mission.py). The camera is a recorded video that
+        was not shot from this drone. Treat it as the view over one ground point:
+        frames count only while this drone is within radius_m of that point, and
+        they are projected from straight above it (the drone's own height and
+        heading, level). Real imagery and detector, placed geometry."""
+        self.footage_at = (lat, lon, radius_m)
+        self.stats["out_of_view"] = 0
+
+    def _placed_pose(self, t, tilt=0.0, gps_sigma=1.2):
+        import dataclasses
+        p = self.poses.pose_at(t, tilt=tilt, gps_sigma=gps_sigma)
+        if p is None or self.frame is None:
+            return p
+        ax, ay = self.frame.to_local(self.footage_at[0], self.footage_at[1])
+        if ((p.x - ax) ** 2 + (p.y - ay) ** 2) ** 0.5 > self.footage_at[2]:
+            self._out_of_view = True
+            return None
+        return dataclasses.replace(p, x=ax, y=ay, roll=0.0, pitch=0.0)
+
     def _send_frame(self, msg):
+        if getattr(self, "footage_at", None) is not None:
+            self._out_of_view = False
+            self.link.pose_at = self._placed_pose
         before = self.link.stats["no_pose"]
         fixes = self.link._project(msg)
+        if getattr(self, "_out_of_view", False):       # placed footage: not over it
+            self.link.stats["no_pose"] = before
+            self.stats["out_of_view"] += 1
+            return
         self.stats["no_pose"] += self.link.stats["no_pose"] - before
         if not fixes:
             return
@@ -232,6 +260,14 @@ class DroneAgent:
             self.seq = (self.seq + 1) & 0xFFFF
 
 
+def make_link(drone_id, port, calib=None):
+    """The agent's link to its detector. Height goes to the detector's port + 2
+    (rakshak-ml's convention), so several drones' detectors on one computer
+    (SITL, footage tests) each get their own drone's height -- and with it the
+    right scout / confirm role for each frame."""
+    return PerceptionLink(drone_id, pose_at=None, port=port, height_port=port + 2, calib=calib)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--drone", required=True, help="D1 / D2 / D3")
@@ -242,6 +278,12 @@ def main(argv=None):
                     help="rakshak-ml detections port on this Pi")
     ap.add_argument("--pose-offset", type=float, default=0.0,
                     help="bench-measured camera-vs-pose clock offset, s")
+    ap.add_argument("--perception-timeout", type=float, default=None,
+                    help="seconds of detector silence before it counts as down (default "
+                         "config.PERCEPTION_TIMEOUT = 2 s; raise only for slow desktop tests)")
+    ap.add_argument("--place-footage", metavar="LAT,LON[,R]",
+                    help="TEST ONLY: the camera is recorded footage; treat it as the view over "
+                         "this point, seen only within R m (default 30). tools/footage_mission.py")
     ap.add_argument("--calib", default=None,
                     help="camera_calib.json from fieldtest/calibrate_camera.py (lens + focal length)")
     ap.add_argument("--bay-pin", type=int, default=None,
@@ -250,6 +292,8 @@ def main(argv=None):
                     help="udp:<gcs ip>:<port> for the live preview; auto = same host as --to on "
                          "port 14651 + 10 per drone; none = off (needed with --to mavlink)")
     a = ap.parse_args(argv)
+    if a.perception_timeout:
+        config.PERCEPTION_TIMEOUT = a.perception_timeout
     from pymavlink import mavutil
     idx = int(a.drone.lstrip("Dd")) if a.drone[1:].isdigit() else 0
     mav = mavutil.mavlink_connection(a.fc, baud=a.baud, source_system=idx or 1,
@@ -262,7 +306,7 @@ def main(argv=None):
     else:
         _, host, port = a.to.split(":")
         out = UdpOut(host, port)
-    link = PerceptionLink(a.drone, pose_at=None, port=a.port, calib=a.calib)
+    link = make_link(a.drone, a.port, a.calib)
     preview = None
     video = a.video_to
     if video == "auto":
@@ -278,6 +322,13 @@ def main(argv=None):
     agent = DroneAgent(a.drone, idx, out, mav=mav, link=link, pose_offset=a.pose_offset,
                        preview=preview, bay=bay)
     link.pose_at = agent.poses.pose_at
+    if a.place_footage:
+        v = [float(x) for x in a.place_footage.split(",")]
+        agent.place_footage(v[0], v[1], v[2] if len(v) > 2 else 30.0)
+        print(f"{a.drone}: TEST MODE -- footage placed at {v[0]:.6f},{v[1]:.6f}")
+    if a.perception_timeout:
+        # a slow detector delivers frames late: keep enough pose history to place them
+        agent.poses.horizon = max(agent.poses.horizon, 2.0 * a.perception_timeout)
     print(f"{a.drone}: agent up, detections on :{a.port}, fixes -> {a.to}")
     last = time.monotonic()
     while True:

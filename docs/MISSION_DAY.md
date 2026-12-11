@@ -65,7 +65,8 @@ It runs, in order:
 5. **Results** in `runs/<date-time>/`: `preflight.json`, `preflight.log`, `fly.log`,
    `geotags.csv`, `geotags.geojson`, `mission_report.json`, `mission_day.log`.
 
-Useful options: `--link udp` (team Wi-Fi instead of the radios), `--gcs 0` (no GCS),
+Useful options: `--speed 13` (if `fc_setup.py --speed 13` set a cruise speed other than 10 m/s; pre-flight
+checks it), `--link udp` (team Wi-Fi instead of the radios), `--gcs 0` (no GCS),
 `--dry-run` (print the two commands), `--yes` (no GO prompt, SITL rehearsals only).
 
 ## If something goes wrong in the air
