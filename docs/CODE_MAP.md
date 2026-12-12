@@ -1,7 +1,7 @@
 # Code map: what talks to what, and where to change things
 
 This complements `ARCHITECTURE.md`, which says *why*. This file says *where*. It was generated from the
-real imports on 11 Dec 2026, commit `d982f96`. "Lines" counts non-blank lines that are not comments.
+real imports on 11 Dec 2026, commit `9e1d90b`. "Lines" counts non-blank lines that are not comments.
 
 ## How much is done
 
