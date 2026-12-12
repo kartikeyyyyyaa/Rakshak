@@ -2,6 +2,7 @@
 that follow from it, the detector-speed rule, the lean telemetry, the LiDAR latch
 and the frame study."""
 
+import importlib.util
 import json
 import os
 import unittest
@@ -85,6 +86,7 @@ class TestDetectorSpeedRule(unittest.TestCase):
         self.assertLess(pf.fps_needed(10.0), 1.1)                     # the Pi 5 CPU can do this
 
 
+@unittest.skipUnless(importlib.util.find_spec("pymavlink"), "needs pymavlink")
 class TestLeanTelemetry(unittest.TestCase):
     class FakeMav:
         def __init__(self):
