@@ -1,0 +1,15 @@
+{
+ "DESCEND_TO_CONFIRM_S": 16.2,
+ "DESCEND_TO_RELEASE_S": 6.8,
+ "CLIMB_AFTER_DROP_S": 14.5,
+ "LAND_S": 39.1,
+ "SPEED": 10.0,
+ "DRAIN_BASE": 0.0538,
+ "PHASE_POWER": {
+  "cruise": 1.0,
+  "hover": 0.933,
+  "climb": 1.032,
+  "descend": 0.895
+ },
+ "source": "ESTIMATE for the 12 Dec parts list (hardware/fleet_rakshakx.json): cruise power ~430 W (momentum theory, FoM 0.72, motor+ESC 0.85, AUW 4.6 kg, hardware/design/frame_study.py) on the 6S 10 Ah pack (222 Wh) -> DRAIN_BASE 0.054 %/s; speed 10 m/s (fc_setup default WP_SPD); phase power and leg times from the SITL logs. Replace with the test-day profile: python -m fieldtest.flight_log <log>.BIN --profile hardware/flight_profile.json"
+}

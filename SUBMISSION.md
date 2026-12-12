@@ -1,4 +1,4 @@
-# RakshakX drone brain: submission guide (NIDAR RescueSwarm, 11 Dec 2026)
+# RakshakX drone brain: submission guide (NIDAR RescueSwarm, 12 Dec 2026)
 
 **What this is:** the autonomous brain for a swarm of three drones. They search a flood zone, geotag
 survivors, confirm each one from 15 m, drop a 200 g survival kit within 1 m, and land on the
@@ -11,7 +11,7 @@ survivors, confirm each one from 15 m, drop a 200 g survival kit within 1 m, and
 ## Run it in 3 commands (Python 3.9+, standard library only)
 
 ```bash
-python -m unittest discover -s tests        # 188 tests (the calibration test needs opencv)
+python -m unittest discover -s tests        # 199 tests (the calibration test needs opencv)
 python run.py --all                          # every scenario, one summary table
 python fly.py --fake --gcs 8080 --realtime   # live single-operator GCS at http://localhost:8080
 ```
@@ -26,6 +26,7 @@ Real or SITL drones, one command (pre-flight GO/NO-GO, operator types GO, autono
 | --- | --- | --- |
 | Simulator, 8 scenarios × 20 seeds | dense (10 survivors): 100 % kitted, 596/600 pts mean, kit error 0.55 m; calm, comms loss, decoys: 100 %; one drone dies mid-mission: 97 %; 0 fence breaches anywhere; min separation ≥ 9.2 m | `python evaluate.py --seeds 20` |
 | Fastest use of 3 drones | 3 all-rounders: 10 ha in 7:08 mean / 7:48 worst, everyone kitted in 20/20 layouts, all inside the 15-min bonus; scout/delivery splits are slower or fail | `evidence/strategy_study_2026-12-10/` |
+| Fit to our parts list | Pixhawk 6X / PM02D / DShot300 / TF02-Pro / ELRS settings and a 17 in first-flight tune written by `fc_setup` (SITL-accepted); Pi 5 CPU detector on the whole frame (est. 1.5 fps → 14 m/s max search); telemetry 80 → 4.5 kbit/s per drone; frame study of 3,240 designs → quad X 733 mm, 4.66 kg, ~24 min, with CAD | `docs/HARDWARE_FIT.md`, `hardware/design/` |
 | Adaptive release height | the kit goes from the height worth the most (expected points vs time, wind-aware); if 4 m cannot be reached (tree, roof, stalled descent) it releases from where it is, re-aimed. SITL: 8/8 kitted in 2 m/s wind | `docs/RELEASE_HEIGHT.md`, `evidence/release_height_2026-12-11/` |
 | Hard-condition test sets | test video 2 (haze, rain, evening, glare, blur, 34 / 46 m) and a same-frames conditions sweep, labelled; found motion blur as the detector's worst case, so training tiles now get weather augmentation | `evidence/test_video2_2026-12-11/`, `tools/flood_test/` |
 | Real flood footage | detector on two real drone flood clips (Punjab boat rescue, Indian river crowd); whole stack on 3 SITL autopilots with the footage as camera: geotags → confirm at 15 m → kits released | `evidence/footage_test_2026-12-11/`, `docs/FOOTAGE_TEST.md` |

@@ -39,6 +39,19 @@ Two stages, matching the mission strategy:
   training scale (2 tiles). Its precision-first threshold decides whether a
   person is really there before a kit is released.
 
+## Pi 5 without an AI HAT (our current hardware)
+
+Our parts list has a Pi 5 with no accelerator. On its CPU, 15 tiles per frame run at about 0.9 fps, too slow
+for a 10 m/s search. `configs/deploy.yaml` therefore sets `whole_frame: true`: the model runs once per frame
+on an NCNN export at the full frame size (about 1.5 fps on the Pi 5, enough for ~14 m/s).
+
+```bash
+python -m rakshak_ml.export ncnn --weights runs/<name>/weights/selected.pt      # 1408 x 2496 by default
+python -m rakshak_ml.bench --weights models/deploy/rakshak_person_ncnn_model --whole-frame --speed 10
+```
+
+The tiles path (and the Hailo HEF) stays for an AI HAT+. Details and test numbers: `../docs/HARDWARE_FIT.md`.
+
 ## Train on Google Colab (free GPU)
 
 [**Open `notebooks/train_colab.ipynb` in Colab**](https://colab.research.google.com/github/kartikeyyyyyaa/Rakshak/blob/main/ml/notebooks/train_colab.ipynb).

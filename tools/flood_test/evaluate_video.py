@@ -147,6 +147,9 @@ def main():
     ap.add_argument("--step", type=int, default=6)
     ap.add_argument("--imgsz", type=int, default=2304)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--tiles", action="store_true",
+                    help="run the on-drone tiled detector (640 px tiles, 20 %% overlap) instead of one "
+                         "whole-frame inference at --imgsz")
     ap.add_argument("--save-frames", action="store_true", help="also write rakshak-ml test_frames/ + index.json")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -157,11 +160,24 @@ def main():
     if a.save_frames:
         os.makedirs(os.path.join(a.out, "test_frames"), exist_ok=True)
     from PIL import Image
+    tiled = None
+    if a.tiles:
+        import sys
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "ml"))
+        from rakshak_ml.runtime.backends import load_backend
+        from rakshak_ml.runtime.detector import TiledDetector
+        tiled = TiledDetector(load_backend(a.weights, imgsz=640, conf_floor=0.05), train_gsd_cm=2.25,
+                              tile=640, overlap=0.2, conf=0.05)
     for k, fr in frames(a.video, L["width"], L["height"], a.step):
         lab = L["frames"][k]
-        r = model.predict(fr[..., ::-1].copy(), imgsz=a.imgsz, conf=0.05, classes=[0], verbose=False)[0]
-        pred = [[round(float(v), 1) for v in b] + [round(float(c), 3)]
-                for b, c in zip(r.boxes.xyxy.tolist(), r.boxes.conf.tolist())]
+        if tiled is not None:
+            dets = tiled.detect(fr[..., ::-1].copy(), gsd_cm=None, conf=0.05)
+            pred = [[round(d.cx - d.w / 2, 1), round(d.cy - d.h / 2, 1), round(d.cx + d.w / 2, 1),
+                     round(d.cy + d.h / 2, 1), round(float(d.conf), 3)] for d in dets]
+        else:
+            r = model.predict(fr[..., ::-1].copy(), imgsz=a.imgsz, conf=0.05, classes=[0], verbose=False)[0]
+            pred = [[round(float(v), 1) for v in b] + [round(float(c), 3)]
+                    for b, c in zip(r.boxes.xyxy.tolist(), r.boxes.conf.tolist())]
         records.append(dict(frame=k, scene=lab["scene"], gt=lab["boxes"], ignore=lab["ignore"], pred=pred))
         if a.save_frames:
             name = f"flood_{k:05d}.jpg"

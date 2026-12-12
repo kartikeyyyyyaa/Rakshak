@@ -1,4 +1,4 @@
-# RakshakX / NIDAR RescueSwarm — brain status (11 Dec 2026)
+# RakshakX / NIDAR RescueSwarm — brain status (12 Dec 2026)
 
 Status words follow the task-allocation document's definition of done:
 
@@ -10,12 +10,29 @@ Status words follow the task-allocation document's definition of done:
 Nothing below is VALIDATED on a real drone yet. Do not report a SIM-VALIDATED feature as flight-proven.
 
 ```bash
-python -m unittest discover          # 188 tests (calibration test needs opencv)
+python -m unittest discover -s tests # 199 tests (calibration test needs opencv)
 python evaluate.py --seeds 20        # scoreboard incl. the NIDAR score (600 max)
 python feasibility.py --sweep        # mass / endurance / coverage / time budget
 python run.py dense --mission missions/sample_flood_zone.plan --report results/demo
 python fly.py --fake --mission missions/sample_flood_zone.plan
 ```
+
+## Our hardware list (12 Dec)
+
+Checked the code against the team's parts list (Pixhawk 6X, PM02D, RD5008 340KV + P17 props, DShot300 ESCs,
+6S 10 Ah, M10 GNSS, TF02-Pro LiDAR, ELRS BR3, Pi 5 without accelerator, Camera Module 3). Details:
+[docs/HARDWARE_FIT.md](docs/HARDWARE_FIT.md). **IMPLEMENTED, VALIDATED in SITL where possible; not measured on the parts.**
+
+- `fc_setup --fleet hardware/fleet_rakshakx.json` writes the power module, DShot, quad-X frame, LiDAR and CRSF
+  settings; `--initial-tune` writes first-flight values for 17 in props. SITL accepted all of them (after a reboot)
+  except `BRD_IO_DSHOT`, which SITL lacks.
+- Pi 5 CPU: detector runs once on the whole frame (NCNN, 1408 × 2496) instead of 15 tiles. Est. 0.9 → 1.5 fps,
+  max search speed 8.7 → ~14 m/s. Test video 1: recall 0.29 → 0.24, false alarms 0.33 → 0.17 per frame.
+- Pre-flight now says the fastest safe search speed for the measured fps (3 looks at every point).
+- Telemetry: lean MAVLink streams, 80 → 4.5 kbit/s per drone (SITL).
+- TF02-Pro reads only ~13 m outdoors: the ground height is now latched from the first reading on the way down.
+- Frame study (3,240 designs) and parametric CAD: quad X 733 mm, 4 kits, 4.66 kg, T/W 2.6, ~24 min
+  ([hardware/design/README.md](hardware/design/README.md)).
 
 ## Adaptive release height (11 Dec)
 

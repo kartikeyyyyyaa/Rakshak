@@ -103,6 +103,12 @@ class LinkedWorld(World):
             tel = self.fc.telemetry(d.id)
             d.x, d.y, d.alt = tel.x, tel.y, tel.alt
             d.range_m = getattr(tel, "range_m", None)
+            # a LiDAR such as the TF02-Pro reads only ~13 m outdoors, so at the 15 m
+            # confirm look it usually has nothing; the first reading on the way down
+            # to the release height fixes where the surface is (once per drop)
+            if (d.range_m is not None and d.state == "DROP" and getattr(d, "phase", None) == "RELEASE"
+                    and not getattr(d, "surface_known", False)):
+                d.surface_rel, d.surface_known = d.alt - d.range_m, True
             h = self._alt_hist.setdefault(d.id, deque())
             h.append((now, d.alt))
             while h and now - h[0][0] > config.ALT_STALL_S + 2.0:

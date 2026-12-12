@@ -29,10 +29,43 @@ from flight.pose_buffer import PoseBuffer, PoseSample
 POSITION_ONLY = 0b110111111000   # ignore velocity, accel, yaw, yaw-rate
 
 
+# What the brain needs from each autopilot, and how often (Hz). Everything else is
+# switched off on this link: "ALL streams at 10 Hz" measured 80 kbit/s per drone in
+# SITL -- more than a SiK radio carries for three drones and far beyond ExpressLRS
+# MAVLink (a few kbit/s). This set measured 4.5 kbit/s. TUNNEL (GPS fixes from the
+# Pi), STATUSTEXT, acks and mission/fence traffic are not streams and still flow.
+LEAN_RATES = {
+    33: 5,     # GLOBAL_POSITION_INT: position, height, heading
+    30: 5,     # ATTITUDE: only for ground-side perception (--perception link)
+    1: 1,      # SYS_STATUS: battery
+    168: 1,    # WIND: EKF wind estimate (drop aiming, release height)
+    132: 5,    # DISTANCE_SENSOR: downward LiDAR / radar (release height)
+}
+
+
+def set_telemetry_rates(m, telemetry="lean"):
+    """telemetry: "lean" (LEAN_RATES only), "all" (every stream at 10 Hz, the old
+    behaviour), or "keep" (do not touch: a mavlink-router on the Pi shares this
+    serial link with the drone agent, which sets its own rates)."""
+    from pymavlink import mavutil
+    if telemetry == "keep":
+        return
+    if telemetry == "all":
+        m.mav.request_data_stream_send(m.target_system, m.target_component,
+                                       mavutil.mavlink.MAV_DATA_STREAM_ALL, 10, 1)
+        return
+    m.mav.request_data_stream_send(m.target_system, m.target_component,
+                                   mavutil.mavlink.MAV_DATA_STREAM_ALL, 0, 0)
+    for msg_id, hz in LEAN_RATES.items():
+        m.mav.command_long_send(m.target_system, m.target_component,
+                                mavutil.mavlink.MAV_CMD_SET_MESSAGE_INTERVAL, 0,
+                                msg_id, 1e6 / hz, 0, 0, 0, 0, 0)
+
+
 class MavlinkFlightController(FlightController):
     def __init__(self, urls, frame, ids=None, servo=9, pwm_release=1900,
                  pwm_hold=1100, heartbeat_timeout=30, link_latency=0.0,
-                 pose_offset=0.0, source_system=None, baud=57600):
+                 pose_offset=0.0, source_system=None, baud=57600, telemetry="lean"):
         """link_latency: seconds from autopilot to companion, subtracted from
         receipt time when stamping poses. pose_offset: bench-measured
         camera-vs-pose clock offset (see flight/pose_buffer.py)."""
@@ -57,8 +90,7 @@ class MavlinkFlightController(FlightController):
             hb = m.wait_heartbeat(timeout=heartbeat_timeout)
             if hb is None:
                 raise RuntimeError(f"{did}: no heartbeat on {url} within {heartbeat_timeout}s")
-            m.mav.request_data_stream_send(m.target_system, m.target_component,
-                                           mavutil.mavlink.MAV_DATA_STREAM_ALL, 10, 1)
+            set_telemetry_rates(m, telemetry)
             self.links[did] = m
             self.send_heartbeats(force=True)
             self.cache[did] = dict(lat=None, lon=None, alt=0.0, battery=100.0,

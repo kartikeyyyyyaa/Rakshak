@@ -7,14 +7,15 @@ real imports on 11 Dec 2026, commit `d982f96`. "Lines" counts non-blank lines th
 
 | Part | Files | Lines | State |
 | --- | --- | --- | --- |
-| Brain (`brain/`, `swarm.py`, `config.py`) | 24 | ~3,350 | Code complete for submission |
-| Flight link and drone agent (`flight/`) | 13 | ~1,700 | Complete; SITL-validated, Pi hardware run pending |
+| Brain (`brain/`, `swarm.py`, `config.py`) | 24 | ~4,100 | Code complete for submission |
+| Flight link and drone agent (`flight/`) | 13 | ~2,100 | Complete; SITL-validated, Pi hardware run pending |
 | Simulator, mission file, GCS (`sim/`, `mission/`, `gcs/`, `scenarios.py`) | 8 | ~740 | Complete |
-| Launch, setup, test and video tools (`tools/`, `fly.py`, `run.py`, `evaluate.py` …) | 42 | ~5,700 | Complete |
+| Launch, setup, test and video tools (`tools/`, `fly.py`, `run.py`, `evaluate.py` …) | 43 | ~6,600 | Complete |
 | Field-test kit (`fieldtest/`) | 7 | ~1,150 | Ready; needs a test day |
-| Detector package (`ml/rakshak_ml/`) | 24 | ~2,700 | Pipeline complete; **model not trained yet** |
-| Tests (`tests/`, `ml/tests/`) | 27 | ~2,900 | 188 + 50, all passing |
-| Whole repo (Python) | 153 | ~19,100 | |
+| Detector package (`ml/rakshak_ml/`) | 24 | ~3,300 | Pipeline complete; **model not trained yet** |
+| Frame study and CAD (`hardware/design/`) | 3 | ~490 | Complete; estimates until the parts are weighed |
+| Tests (`tests/`, `ml/tests/`) | 29 | ~3,750 | 199 + 55, all passing |
+| Whole repo (Python) | 161 | ~23,500 | |
 
 Not done, and not code: GPU training of the detector, the drone hardware, calibration and field tests.
 
@@ -145,7 +146,7 @@ Then the next task or `SWEEP` again, then `RTH` → pad slot → `LANDED`. Batte
 | `python tools/strategy_study.py`, `tools/release_study.py` | Strategy / release-height studies |
 | `python tools/footage_mission.py …` | Whole stack on recorded video with SITL |
 | `python tools/flood_test/evaluate_video.py …` | Score a detector on a labelled test video |
-| `python -m unittest discover -s tests` | 188 brain tests (`cd ml` for the 50 detector tests) |
+| `python -m unittest discover -s tests` | 199 brain tests (`cd ml` for the 55 detector tests) |
 
 ## 5. Where to change common things
 
@@ -160,6 +161,10 @@ Then the next task or `SWEEP` again, then `RTH` → pad slot → `LANDED`. Batte
 | Change the search pattern | `brain/coverage.py`, `config.LANE_FACTOR` | `evaluate.py` coverage % |
 | Change how survivors are assigned | `brain/allocator.py` | `tests/test_v2_*`, `evaluate.py` |
 | Add an autopilot setting | `flight/fc_params.py` (`settings_for`) | `tools/fc_setup.py`, pre-flight |
+| Change a part (LiDAR, ESC protocol, receiver, props) | `hardware/fleet_rakshakx.json` `hardware` block → `fc_params.hardware_settings` | `fc_setup --fleet … --initial-tune`, `tests/test_v5_hardware.py` |
+| Switch detector between whole frame and tiles | `ml/configs/deploy.yaml` `whole_frame`; export size in `rakshak_ml/export.py` | `rakshak_ml.bench --whole-frame --speed 10` |
+| Change MAVLink stream rates | `flight/mavlink_fc.py` `LEAN_RATES`; `fly.py --telemetry` | SITL run |
+| Change the frame | `hardware/design/frame_study.py`, `hardware/design/cad_drone.py` (`P`) | re-run both, `checks()` |
 | Read a new sensor from the Pixhawk | `flight/mavlink_fc.py` `poll()` → `Telemetry` → `flight/linked_world.py` `sync()` | SITL run |
 | Change what the operator sees | `gcs/server.py`, `gcs/index.html` | `fly.py --fake --gcs 8080` |
 

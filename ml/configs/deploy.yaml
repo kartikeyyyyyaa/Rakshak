@@ -3,7 +3,12 @@
 # integration); the defaults are placeholders until they are measured.
 
 detector:
-  weights: models/deploy/rakshak_person_hailo_model   # Hailo export DIRECTORY
+  # Parts list (12 Dec): Raspberry Pi 5, NO AI accelerator -> NCNN on the CPU,
+  # one whole-frame inference per frame (python -m rakshak_ml.export ncnn).
+  # With a Hailo AI HAT+: weights = models/deploy/rakshak_person_hailo_model,
+  # whole_frame: false (the HEF is 640 x 640 tiles).
+  weights: models/deploy/rakshak_person_ncnn_model     # NCNN export DIRECTORY
+  whole_frame: true         # CPU: one inference over the frame, ~2x less work than tiles
   train_gsd_cm: 2.25        # must equal configs/datasets.yaml target.gsd_cm
   tile: 640
   overlap: 0.2
@@ -15,7 +20,8 @@ camera:
   width: 2304               # IMX708 2x2-binned full field of view, ~56 fps max
   height: 1296
   hfov_deg: 66.0            # [AERO] replace with calibrated value
-  fps: 3                    # frames processed per second
+  fps: 3                    # frames asked of the camera; the Pi 5 CPU manages ~1.5-2
+                            # whole frames/s (pre-flight measures it and sets the search speed limit)
   exposure_us: 1000         # <= 1 px motion blur at 15-20 m/s at 40 m
   analogue_gain: null       # null = auto gain with fixed shutter
   lens_position: 0.0        # dioptres; 0.0 = infinity, fixed (no AF hunting)

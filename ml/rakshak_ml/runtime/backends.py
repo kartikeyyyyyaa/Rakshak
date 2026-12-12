@@ -6,7 +6,9 @@ that tile's pixels.
 
 UltralyticsBackend loads whatever `ultralytics.YOLO` can load:
   * best.pt                       -- laptop / GPU, training machine
-  * best.onnx                     -- any CPU, incl. the quads' Pi 5 fallback
+  * best.onnx                     -- any CPU
+  * best_ncnn_model/ (directory)  -- Raspberry Pi 5 CPU (fastest CPU format on ARM);
+                                     export at the whole-frame size, see export.py
   * best_hailo_model/ (directory) -- Raspberry Pi 5 + AI HAT+ (needs hailo-all)
 For a Hailo export point it at the DIRECTORY (HEF + metadata.yaml together).
 """
@@ -17,7 +19,7 @@ from pathlib import Path
 class Backend:
     name = "base"
 
-    def predict(self, tiles):
+    def predict(self, tiles, imgsz=None):
         raise NotImplementedError
 
 
@@ -33,13 +35,25 @@ class UltralyticsBackend(Backend):
         # exported models are compiled for batch 1; PyTorch can batch tiles
         self.batch = batch or (16 if p.suffix == ".pt" else 1)
         self.name = ("hailo" if p.is_dir() and "hailo" in p.name
+                     else "ncnn" if p.is_dir() and "ncnn" in p.name
                      else p.suffix.lstrip(".") or "model")
+        # an NCNN / Hailo export has a fixed input size: read it from metadata.yaml
+        self.fixed_imgsz = None
+        meta = p / "metadata.yaml" if p.is_dir() else None
+        if meta is not None and meta.exists():
+            import yaml
+            sz = (yaml.safe_load(meta.read_text()) or {}).get("imgsz")
+            if sz:
+                self.fixed_imgsz = tuple(sz) if isinstance(sz, (list, tuple)) else (sz, sz)
 
-    def predict(self, tiles):
+    def predict(self, tiles, imgsz=None):
+        """imgsz: (h, w) for a whole-frame call; an exported model with a fixed
+        input uses its own size (the frame is letterboxed into it)."""
+        size = self.fixed_imgsz or imgsz or self.imgsz
         out = []
         for i in range(0, len(tiles), self.batch):
             chunk = tiles[i:i + self.batch]
-            res = self.model.predict(chunk, imgsz=self.imgsz, conf=self.conf_floor,
+            res = self.model.predict(chunk, imgsz=size, conf=self.conf_floor,
                                      device=self.device, verbose=False)
             for r in res:
                 dets = []
@@ -62,7 +76,7 @@ class FakeBackend(Backend):
         self.fn = fn
         self.calls = 0
 
-    def predict(self, tiles):
+    def predict(self, tiles, imgsz=None):
         self.calls += len(tiles)
         return [self.fn(t) for t in tiles]
 

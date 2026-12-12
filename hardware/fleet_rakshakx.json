@@ -1,0 +1,341 @@
+{
+ "_note": "RakshakX parts list of 12 Dec 2026 (team WhatsApp sheet, section A, airborne components). Masses: data sheets where found, else ESTIMATES (motor 150 g, FC 120 g, GNSS 40 g, wiring 160 g, frame and magazine from hardware/design). Weigh each drone and correct this file. Used by: feasibility.py --fleet, tools/fc_setup.py / preflight.py / mission_day.py --fleet (adds the power module, DShot, LiDAR, ELRS and frame settings), fc_setup --initial-tune (17 in prop first-flight values). Pixhawk 6X ports: SERIAL2 TELEM2 = Pi 5, SERIAL3 GPS1, SERIAL4 GPS2 = TF02-Pro, SERIAL5 TELEM3 = ELRS BR3 (CRSF needs a full UART, not RCIN).",
+ "drones": [
+  {
+   "id": "D1",
+   "role": "scout+deliver",
+   "kits": 4,
+   "avionics_w": 20,
+   "components": [
+    {
+     "name": "frame: 2x 240 mm 2.5 mm carbon plates, 4x 25x1.0 mm carbon arms (733 mm motor-to-motor), clamps, legs, GNSS mast (hardware/design)",
+     "mass_g": 664
+    },
+    {
+     "name": "4x Reflex Drive RD5008 340KV",
+     "mass_g": 600
+    },
+    {
+     "name": "4x T-Motor P17x5.8 props",
+     "mass_g": 120
+    },
+    {
+     "name": "4x 60A 6S ESC (PWM/DShot300)",
+     "mass_g": 152
+    },
+    {
+     "name": "4x motor mounts + arm clamps",
+     "mass_g": 112
+    },
+    {
+     "name": "Pixhawk 6X standard set",
+     "mass_g": 120
+    },
+    {
+     "name": "Holybro PM02D power module",
+     "mass_g": 20
+    },
+    {
+     "name": "GNSS u-blox M10 + LIS3MDL compass",
+     "mass_g": 40
+    },
+    {
+     "name": "Raspberry Pi 5 8 GB + active cooler",
+     "mass_g": 69
+    },
+    {
+     "name": "Camera Module 3 (IMX708, 66 deg H) + FPC + mount",
+     "mass_g": 25
+    },
+    {
+     "name": "Benewake TF02-Pro LiDAR",
+     "mass_g": 50
+    },
+    {
+     "name": "RadioMaster Bandit BR3 ELRS receiver",
+     "mass_g": 12
+    },
+    {
+     "name": "PDB + 5 V 5 A UBEC + 12 V UBEC",
+     "mass_g": 95
+    },
+    {
+     "name": "kit magazine (4 kits, 1 servo gate)",
+     "mass_g": 245
+    },
+    {
+     "name": "wiring 12/16 AWG, XT90, connectors",
+     "mass_g": 160
+    },
+    {
+     "name": "Orange 6S 10000 mAh 25C LiPo",
+     "mass_g": 1297
+    }
+   ],
+   "propulsion": {
+    "n_motors": 4,
+    "prop_in": 17,
+    "max_thrust_g_per_motor": 3000,
+    "figure_of_merit": 0.72,
+    "motor_esc_eff": 0.85,
+    "cruise_power_factor": 0.98
+   },
+   "battery": {
+    "cells": 6,
+    "capacity_mah": 10000,
+    "usable_fraction": 0.8
+   },
+   "hardware": {
+    "fc": "Pixhawk 6X",
+    "power_module": "PM02D",
+    "esc_protocol": "DShot300",
+    "frame": "quad-x",
+    "prop_in": 17,
+    "motor": "RD5008 340KV",
+    "companion": "Raspberry Pi 5 (no AI accelerator)",
+    "camera": "Camera Module 3 standard (66 deg H)",
+    "rangefinder": {
+     "model": "TF02-Pro",
+     "serial": 4,
+     "max_m": 13.0,
+     "min_m": 0.1
+    },
+    "rc": {
+     "protocol": "CRSF",
+     "serial": 5,
+     "receiver": "RadioMaster Bandit BR3 ELRS 868/915"
+    },
+    "gnss": {
+     "serial": 3
+    },
+    "pi_link": {
+     "serial": 2
+    }
+   }
+  },
+  {
+   "id": "D2",
+   "role": "scout+deliver",
+   "kits": 4,
+   "avionics_w": 20,
+   "components": [
+    {
+     "name": "frame: 2x 240 mm 2.5 mm carbon plates, 4x 25x1.0 mm carbon arms (733 mm motor-to-motor), clamps, legs, GNSS mast (hardware/design)",
+     "mass_g": 664
+    },
+    {
+     "name": "4x Reflex Drive RD5008 340KV",
+     "mass_g": 600
+    },
+    {
+     "name": "4x T-Motor P17x5.8 props",
+     "mass_g": 120
+    },
+    {
+     "name": "4x 60A 6S ESC (PWM/DShot300)",
+     "mass_g": 152
+    },
+    {
+     "name": "4x motor mounts + arm clamps",
+     "mass_g": 112
+    },
+    {
+     "name": "Pixhawk 6X standard set",
+     "mass_g": 120
+    },
+    {
+     "name": "Holybro PM02D power module",
+     "mass_g": 20
+    },
+    {
+     "name": "GNSS u-blox M10 + LIS3MDL compass",
+     "mass_g": 40
+    },
+    {
+     "name": "Raspberry Pi 5 8 GB + active cooler",
+     "mass_g": 69
+    },
+    {
+     "name": "Camera Module 3 (IMX708, 66 deg H) + FPC + mount",
+     "mass_g": 25
+    },
+    {
+     "name": "Benewake TF02-Pro LiDAR",
+     "mass_g": 50
+    },
+    {
+     "name": "RadioMaster Bandit BR3 ELRS receiver",
+     "mass_g": 12
+    },
+    {
+     "name": "PDB + 5 V 5 A UBEC + 12 V UBEC",
+     "mass_g": 95
+    },
+    {
+     "name": "kit magazine (4 kits, 1 servo gate)",
+     "mass_g": 245
+    },
+    {
+     "name": "wiring 12/16 AWG, XT90, connectors",
+     "mass_g": 160
+    },
+    {
+     "name": "Orange 6S 10000 mAh 25C LiPo",
+     "mass_g": 1297
+    }
+   ],
+   "propulsion": {
+    "n_motors": 4,
+    "prop_in": 17,
+    "max_thrust_g_per_motor": 3000,
+    "figure_of_merit": 0.72,
+    "motor_esc_eff": 0.85,
+    "cruise_power_factor": 0.98
+   },
+   "battery": {
+    "cells": 6,
+    "capacity_mah": 10000,
+    "usable_fraction": 0.8
+   },
+   "hardware": {
+    "fc": "Pixhawk 6X",
+    "power_module": "PM02D",
+    "esc_protocol": "DShot300",
+    "frame": "quad-x",
+    "prop_in": 17,
+    "motor": "RD5008 340KV",
+    "companion": "Raspberry Pi 5 (no AI accelerator)",
+    "camera": "Camera Module 3 standard (66 deg H)",
+    "rangefinder": {
+     "model": "TF02-Pro",
+     "serial": 4,
+     "max_m": 13.0,
+     "min_m": 0.1
+    },
+    "rc": {
+     "protocol": "CRSF",
+     "serial": 5,
+     "receiver": "RadioMaster Bandit BR3 ELRS 868/915"
+    },
+    "gnss": {
+     "serial": 3
+    },
+    "pi_link": {
+     "serial": 2
+    }
+   }
+  },
+  {
+   "id": "D3",
+   "role": "scout+deliver",
+   "kits": 4,
+   "avionics_w": 20,
+   "components": [
+    {
+     "name": "frame: 2x 240 mm 2.5 mm carbon plates, 4x 25x1.0 mm carbon arms (733 mm motor-to-motor), clamps, legs, GNSS mast (hardware/design)",
+     "mass_g": 664
+    },
+    {
+     "name": "4x Reflex Drive RD5008 340KV",
+     "mass_g": 600
+    },
+    {
+     "name": "4x T-Motor P17x5.8 props",
+     "mass_g": 120
+    },
+    {
+     "name": "4x 60A 6S ESC (PWM/DShot300)",
+     "mass_g": 152
+    },
+    {
+     "name": "4x motor mounts + arm clamps",
+     "mass_g": 112
+    },
+    {
+     "name": "Pixhawk 6X standard set",
+     "mass_g": 120
+    },
+    {
+     "name": "Holybro PM02D power module",
+     "mass_g": 20
+    },
+    {
+     "name": "GNSS u-blox M10 + LIS3MDL compass",
+     "mass_g": 40
+    },
+    {
+     "name": "Raspberry Pi 5 8 GB + active cooler",
+     "mass_g": 69
+    },
+    {
+     "name": "Camera Module 3 (IMX708, 66 deg H) + FPC + mount",
+     "mass_g": 25
+    },
+    {
+     "name": "Benewake TF02-Pro LiDAR",
+     "mass_g": 50
+    },
+    {
+     "name": "RadioMaster Bandit BR3 ELRS receiver",
+     "mass_g": 12
+    },
+    {
+     "name": "PDB + 5 V 5 A UBEC + 12 V UBEC",
+     "mass_g": 95
+    },
+    {
+     "name": "kit magazine (4 kits, 1 servo gate)",
+     "mass_g": 245
+    },
+    {
+     "name": "wiring 12/16 AWG, XT90, connectors",
+     "mass_g": 160
+    },
+    {
+     "name": "Orange 6S 10000 mAh 25C LiPo",
+     "mass_g": 1297
+    }
+   ],
+   "propulsion": {
+    "n_motors": 4,
+    "prop_in": 17,
+    "max_thrust_g_per_motor": 3000,
+    "figure_of_merit": 0.72,
+    "motor_esc_eff": 0.85,
+    "cruise_power_factor": 0.98
+   },
+   "battery": {
+    "cells": 6,
+    "capacity_mah": 10000,
+    "usable_fraction": 0.8
+   },
+   "hardware": {
+    "fc": "Pixhawk 6X",
+    "power_module": "PM02D",
+    "esc_protocol": "DShot300",
+    "frame": "quad-x",
+    "prop_in": 17,
+    "motor": "RD5008 340KV",
+    "companion": "Raspberry Pi 5 (no AI accelerator)",
+    "camera": "Camera Module 3 standard (66 deg H)",
+    "rangefinder": {
+     "model": "TF02-Pro",
+     "serial": 4,
+     "max_m": 13.0,
+     "min_m": 0.1
+    },
+    "rc": {
+     "protocol": "CRSF",
+     "serial": 5,
+     "receiver": "RadioMaster Bandit BR3 ELRS 868/915"
+    },
+    "gnss": {
+     "serial": 3
+    },
+    "pi_link": {
+     "serial": 2
+    }
+   }
+  }
+ ]
+}

@@ -33,7 +33,7 @@ def frame_gsd_cm(height_m, img_w, hfov_deg=66.0):
 
 class TiledDetector:
     def __init__(self, backend, train_gsd_cm=2.25, tile=640, overlap=0.2,
-                 conf=0.25, iou=0.5, seam_ios=0.6, max_scale=1.5):
+                 conf=0.25, iou=0.5, seam_ios=0.6, max_scale=1.5, whole_frame=False):
         self.backend = backend
         self.train_gsd_cm = train_gsd_cm
         self.tile = tile
@@ -42,6 +42,11 @@ class TiledDetector:
         self.iou = iou
         self.seam_ios = seam_ios
         self.max_scale = max_scale      # never upsample more than this
+        # whole_frame: one inference over the whole (GSD-scaled) frame instead of
+        # 640 px tiles. Same object scale, no seams, and on a CPU about half the
+        # work (15 overlapping tiles cover 2x the pixels of a 2304 x 1296 frame).
+        # Use it on the Pi 5 CPU; keep tiles for the Hailo, whose HEF is 640 x 640.
+        self.whole_frame = whole_frame
         self.last_stats = {}
 
     def _scale_for(self, gsd_cm):
@@ -66,10 +71,16 @@ class TiledDetector:
                                      max(1, round(frame.shape[0] * s))),
                              interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_LINEAR)
         h, w = img.shape[:2]
-        rects = tiles(w, h, self.tile, self.overlap)
-        crops = [img[y0:y1, x0:x1] for (x0, y0, x1, y1) in rects]
-        t1 = time.perf_counter()
-        raw = self.backend.predict(crops)
+        if self.whole_frame:
+            rects = [(0, 0, w, h)]
+            crops = [img]
+            t1 = time.perf_counter()
+            raw = self.backend.predict(crops, imgsz=(-(-h // 32) * 32, -(-w // 32) * 32))
+        else:
+            rects = tiles(w, h, self.tile, self.overlap)
+            crops = [img[y0:y1, x0:x1] for (x0, y0, x1, y1) in rects]
+            t1 = time.perf_counter()
+            raw = self.backend.predict(crops)
         t2 = time.perf_counter()
         dets = []
         for ti, ((x0, y0, _, _), boxes) in enumerate(zip(rects, raw)):

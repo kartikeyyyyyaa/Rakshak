@@ -1,0 +1,32 @@
+# /etc/mavlink-router/main.conf -- only when the drone has NO telemetry radio and the
+# ground laptop reaches the Pi over Wi-Fi (parts list of 12 Dec 2026: ELRS BR3 is RC only).
+# mavlink-router (github.com/mavlink-router/mavlink-router) owns the Pixhawk serial port and
+# shares it: the brain on the laptop and the drone agent on this Pi both talk to the Pixhawk.
+#
+#   Pixhawk TELEM2 (SERIAL2, 921600) --UART--> mavlink-router --UDP--> laptop  (brain, fly.py)
+#                                                     \------UDP--> 127.0.0.1:14601 (drone agent)
+#
+# Laptop: fly.py / mission_day.py --mavlink udpin:0.0.0.0:14551,udpin:0.0.0.0:14552,udpin:0.0.0.0:14553
+#         --telemetry keep        (the agent sets the rates on this shared link)
+# Agent:  RAKSHAK_FC=udpin:127.0.0.1:14601 in /etc/rakshak/agent.env
+# Range: the Pi 5's own Wi-Fi is short; use an outdoor access point / router on a mast at the
+# pad. If the link drops, the Pixhawk's GCS failsafe (FS_GCS_TIMEOUT 5 s) flies the drone home.
+
+[General]
+TcpServerPort=0
+ReportStats=false
+
+[UartEndpoint pixhawk]
+Device=/dev/serial0
+Baud=921600
+
+[UdpEndpoint brain]
+Mode=Normal
+# laptop address on the team Wi-Fi; port 14551 for D1, 14552 for D2, 14553 for D3
+Address=192.168.4.10
+Port=14551
+
+[UdpEndpoint agent]
+Mode=Normal
+Address=127.0.0.1
+Port=14601

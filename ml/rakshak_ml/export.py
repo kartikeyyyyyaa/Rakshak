@@ -3,6 +3,10 @@
     # any machine: ONNX (CPU fallback, e.g. a delivery quad without a HAT)
     python -m rakshak_ml.export onnx  --weights runs/sar/weights/selected.pt
 
+    # Raspberry Pi 5 WITHOUT an AI HAT (our parts list): NCNN, the fastest CPU
+    # format on ARM, at the whole-frame size (one inference per frame, no tiles)
+    python -m rakshak_ml.export ncnn  --weights runs/sar/weights/selected.pt
+
     # Linux x86_64 with the Hailo Dataflow Compiler installed: INT8 HEF
     python -m rakshak_ml.export hailo --weights runs/sar/weights/selected.pt \
         --calib data/built/calib.yaml --arch hailo8      # hailo8l = 13 TOPS board
@@ -30,6 +34,22 @@ def export_onnx(weights, imgsz=640):
                                     simplify=True)
     print(f"[export] ONNX: {out}")
     return Path(out)
+
+
+def whole_frame_size(cam_w=2304, cam_h=1296, max_alt_m=43.0, train_alt_m=40.0):
+    """(h, w) input that holds a whole camera frame rescaled to the training GSD,
+    up to the highest cruise layer (43 m: 3 drones, 3 m apart), rounded up to 32."""
+    s = max(1.0, max_alt_m / train_alt_m)
+    return (-(-round(cam_h * s) // 32) * 32, -(-round(cam_w * s) // 32) * 32)
+
+
+def export_ncnn(weights, imgsz=None):
+    """NCNN for the Pi 5 CPU. imgsz None = whole_frame_size(); 640 = per-tile model."""
+    from ultralytics import YOLO
+    size = imgsz or whole_frame_size()
+    out = YOLO(str(weights)).export(format="ncnn", imgsz=size, batch=1)
+    print(f"[export] NCNN {size}: {out}  (deploy.yaml: weights = this folder, whole_frame: true)")
+    return out
 
 
 def export_hailo(weights, calib, arch="hailo8", imgsz=640):
@@ -64,7 +84,9 @@ def bundle(model, thresholds, out="models/deploy", meta=None, name="rakshak_pers
     model, out = Path(model), Path(out)
     out.mkdir(parents=True, exist_ok=True)
     if model.is_dir():
-        dst = out / f"{name}_hailo_model"
+        # Ultralytics recognises an exported folder by its suffix: keep the kind
+        kind = "ncnn" if model.name.endswith("_ncnn_model") else "hailo"
+        dst = out / f"{name}_{kind}_model"
         if dst.exists():
             shutil.rmtree(dst)
         shutil.copytree(model, dst)
@@ -88,6 +110,9 @@ def main():
     o = sub.add_parser("onnx")
     o.add_argument("--weights", required=True)
     o.add_argument("--imgsz", type=int, default=640)
+    n = sub.add_parser("ncnn")
+    n.add_argument("--weights", required=True)
+    n.add_argument("--imgsz", type=int, nargs="+", help="h w (default: whole frame up to 43 m); 640 = tiles")
     h = sub.add_parser("hailo")
     h.add_argument("--weights", required=True)
     h.add_argument("--calib", default="data/built/calib.yaml")
@@ -101,6 +126,9 @@ def main():
     a = ap.parse_args()
     if a.cmd == "onnx":
         export_onnx(a.weights, a.imgsz)
+    elif a.cmd == "ncnn":
+        export_ncnn(a.weights, tuple(a.imgsz) if a.imgsz and len(a.imgsz) == 2 else
+                    (a.imgsz[0] if a.imgsz else None))
     elif a.cmd == "hailo":
         export_hailo(a.weights, a.calib, a.arch, a.imgsz)
     else:

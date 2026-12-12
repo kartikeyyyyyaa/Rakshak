@@ -22,6 +22,7 @@ after it has heard the brain once, so manual test flights with Mission
 Planner (sysid 255) and no brain are not affected.
 """
 
+import math
 from dataclasses import dataclass, field
 from typing import List, Optional, Tuple
 
@@ -60,9 +61,11 @@ def layer_alt(index, n_drones=3):
     return config.SCOUT_ALT + (index - mid) * config.ALT_LAYER_STEP
 
 
-def settings_for(index, n_drones=3, cells=None, capacity_mah=None, speed=None):
+def settings_for(index, n_drones=3, cells=None, capacity_mah=None, speed=None, hw=None):
     """The full list for drone `index` (0-based). cells / capacity_mah come
-    from hardware/fleet.json; without them the battery voltages are only checked."""
+    from hardware/fleet.json; without them the battery voltages are only checked.
+    hw: that drone's "hardware" block (power module, ESC protocol, rangefinder,
+    receiver); its settings replace the generic ones with the same key."""
     sysid = index + 1
     rtl_alt = layer_alt(index, n_drones)
     S = [
@@ -154,6 +157,99 @@ def settings_for(index, n_drones=3, cells=None, capacity_mah=None, speed=None):
     else:
         S.append(Setting("batt_low_volt", [("BATT_LOW_VOLT", 1)], None,
                          "low-battery voltage set (fill cells in hardware/fleet.json)", check="nonzero"))
+    extra = hardware_settings(hw)
+    if extra:
+        keys = {x.key for x in extra}
+        S = [x for x in S if x.key not in keys] + extra
+    return S
+
+
+# --- hardware layer ------------------------------------------------------------
+# hardware/fleet_rakshakx.json lists each drone's parts ("hardware": {...}). These
+# settings follow from the parts, so they are added only when a fleet file names
+# them (SITL and the example fleet are unaffected). Pixhawk 6X serial ports
+# (ArduPilot hwdef SERIAL_ORDER): 1 TELEM1, 2 TELEM2, 3 GPS1, 4 GPS2, 5 TELEM3, 6 UART4.
+RANGEFINDER_TYPES = {          # model -> (RNGFND1_TYPE, outdoor max m, min m, baud/1000)
+    "TF02-Pro": (27, 13.0, 0.1, 115),   # ArduPilot: TF02-Pro uses the BenewakeTF03 driver
+    "TF03": (27, 50.0, 1.0, 115),
+    "US-D1": (11, 50.0, 0.5, 115),      # Ainstein radar, works over water
+}
+POWER_MODULES = {"PM02D": (21, 1, 0)}   # BATT_MONITOR, BATT_I2C_BUS, BATT_I2C_ADDR (0 = auto)
+DSHOT = {"PWM": 0, "OneShot125": 2, "DShot150": 4, "DShot300": 5, "DShot600": 6}
+
+
+def hardware_settings(hw):
+    """Settings that follow from the parts list `hw` (one drone's "hardware" block)."""
+    if not hw:
+        return []
+    S = []
+    pm = POWER_MODULES.get(str(hw.get("power_module", "")).upper().replace(" HV", ""))
+    if pm:
+        S += [Setting("batt_monitor", [("BATT_MONITOR", 1)], pm[0],
+                      f"{hw['power_module']}: digital I2C power module (INA2xx) on POWER1"),
+              Setting("batt_i2c_bus", [("BATT_I2C_BUS", 1)], pm[1], "POWER1 is I2C bus 1"),
+              Setting("batt_i2c_addr", [("BATT_I2C_ADDR", 1)], pm[2], "0 = auto-detect (ArduPilot 4.4+)")]
+    esc = hw.get("esc_protocol")
+    if esc in DSHOT:
+        S.append(Setting("mot_pwm_type", [("MOT_PWM_TYPE", 1)], DSHOT[esc],
+                         f"ESC protocol {esc} (digital: no ESC calibration, no drift)"))
+        if DSHOT[esc] >= 4 and hw.get("fc") == "Pixhawk 6X":
+            S.append(Setting("brd_io_dshot", [("BRD_IO_DSHOT", 1)], 1,
+                             "DShot on the 6X MAIN outputs (I/O co-processor DShot firmware)"))
+    if hw.get("frame") in ("quad-x", "quadx"):
+        S += [Setting("frame_class", [("FRAME_CLASS", 1)], 1, "quadcopter"),
+              Setting("frame_type", [("FRAME_TYPE", 1)], 1, "X layout")]
+    rf = hw.get("rangefinder") or {}
+    if rf.get("model") in RANGEFINDER_TYPES:
+        typ, rmax, rmin, baud = RANGEFINDER_TYPES[rf["model"]]
+        port = int(rf.get("serial", 4))
+        S += [Setting("rng_serial", [(f"SERIAL{port}_PROTOCOL", 1)], 9,
+                      f"SERIAL{port} = rangefinder ({rf['model']})"),
+              Setting("rng_baud", [(f"SERIAL{port}_BAUD", 1)], baud, f"{rf['model']} UART speed"),
+              Setting("rng_type", [("RNGFND1_TYPE", 1)], typ, f"{rf['model']} driver"),
+              Setting("rng_orient", [("RNGFND1_ORIENT", 1)], 25, "pointing down"),
+              Setting("rng_max", _new_old("RNGFND1_MAX", "RNGFND1_MAX_CM", 100), rf.get("max_m", rmax),
+                      f"reliable outdoor range of the {rf['model']} (less over water)"),
+              Setting("rng_min", _new_old("RNGFND1_MIN", "RNGFND1_MIN_CM", 100), rf.get("min_m", rmin),
+                      "closest reliable reading")]
+    rc = hw.get("rc") or {}
+    if str(rc.get("protocol", "")).upper() in ("CRSF", "ELRS"):
+        port = int(rc.get("serial", 5))
+        S += [Setting("rc_serial", [(f"SERIAL{port}_PROTOCOL", 1)], 23,
+                      f"SERIAL{port} = RC input (ELRS/CRSF needs a full UART, not the RCIN pin)"),
+              Setting("rssi_type", [("RSSI_TYPE", 1)], 3, "link quality from the receiver protocol")]
+    return S
+
+
+def initial_tune(prop_in, cells):
+    """First-flight attitude-controller values for this prop size and pack, from
+    the ArduPilot Methodic Configurator / Mission Planner "initial parameters"
+    formulas. Write them ONCE before the first hover (fc_setup --initial-tune);
+    autotune then replaces them, so they are not part of the pre-flight check."""
+    d = float(prop_in)
+    gyro = max(20, round(289.22 * d ** -0.838))
+    acc_rp = max(10000, round(-2.613267 * d ** 3 + 343.39216 * d ** 2 - 15083.7121 * d + 235771, -2))
+    acc_y = max(8000, round(-900 * d + 36000, -2))
+    expo = min(0.8, round(0.15686 * math.log(d) + 0.23693, 2))
+    S = [Setting("ins_gyro_filter", [("INS_GYRO_FILTER", 1)], gyro, f"{d:g} in props"),
+         Setting("ins_accel_filter", [("INS_ACCEL_FILTER", 1)], 10, "10 Hz (default 20 is too high)"),
+         Setting("acc_r_max", _new_old("ATC_ACC_R_MAX", "ATC_ACCEL_R_MAX", 100), acc_rp / 100, "deg/s/s"),
+         Setting("acc_p_max", _new_old("ATC_ACC_P_MAX", "ATC_ACCEL_P_MAX", 100), acc_rp / 100, "deg/s/s"),
+         Setting("acc_y_max", _new_old("ATC_ACC_Y_MAX", "ATC_ACCEL_Y_MAX", 100), acc_y / 100, "deg/s/s"),
+         Setting("ang_yaw_p", [("ATC_ANG_YAW_P", 1)], round(0.5 * acc_y / 3000, 1), "yaw angle P"),
+         Setting("thst_expo", [("MOT_THST_EXPO", 1)], expo, "thrust curve for this prop size"),
+         Setting("thst_hover", [("MOT_THST_HOVER", 1)], 0.2, "start low; hover learn finds the real value"),
+         Setting("thr_mix_man", [("ATC_THR_MIX_MAN", 1)], 0.1, "first flights; 0.5 after hover learn")]
+    for ax in ("RLL", "PIT"):
+        S += [Setting(f"{ax.lower()}_fltd", [(f"ATC_RAT_{ax}_FLTD", 1)], gyro / 2, "INS_GYRO_FILTER / 2"),
+              Setting(f"{ax.lower()}_fltt", [(f"ATC_RAT_{ax}_FLTT", 1)], gyro / 2, "INS_GYRO_FILTER / 2"),
+              Setting(f"{ax.lower()}_flte", [(f"ATC_RAT_{ax}_FLTE", 1)], 0, "initial")]
+    S += [Setting("yaw_fltt", [("ATC_RAT_YAW_FLTT", 1)], gyro / 2, "INS_GYRO_FILTER / 2"),
+          Setting("yaw_flte", [("ATC_RAT_YAW_FLTE", 1)], 2, "initial"),
+          Setting("yaw_fltd", [("ATC_RAT_YAW_FLTD", 1)], 0, "initial")]
+    if cells:
+        S += [Setting("mot_bat_max", [("MOT_BAT_VOLT_MAX", 1)], round(4.2 * cells, 2), "4.2 V/cell"),
+              Setting("mot_bat_min", [("MOT_BAT_VOLT_MIN", 1)], round(3.3 * cells, 2), "3.3 V/cell")]
     return S
 
 

@@ -31,8 +31,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def build_commands(a, out):
     py = sys.executable
-    pre = [py, os.path.join(ROOT, "tools", "preflight.py"), "--connect", a.connect,
-           "--min-fps", str(a.min_fps)] + (["--speed", str(a.speed)] if a.speed else []) + [
+    pre = [py, os.path.join(ROOT, "tools", "preflight.py"), "--connect", a.connect] + \
+        (["--min-fps", str(a.min_fps)] if a.min_fps is not None else []) + \
+        (["--fleet", a.fleet] if a.fleet else []) + (["--speed", str(a.speed)] if a.speed else []) + [
            "--link", a.link, "--baud", str(a.baud), "--json", os.path.join(out, "preflight.json")]
     if a.mission:
         pre += ["--mission", a.mission]
@@ -41,6 +42,7 @@ def build_commands(a, out):
     if a.capacity:
         pre += ["--capacity", str(a.capacity)]
     fly = [py, os.path.join(ROOT, "fly.py"), "--mavlink", a.connect, "--baud", str(a.baud),
+           "--telemetry", a.telemetry,
            "--perception", "agent-" + a.link if a.link != "none" else "none",
            "--report", out, "--alt", str(a.alt)]
     if a.mission:
@@ -92,14 +94,18 @@ def main(argv=None):
     ap.add_argument("--cells", type=int)
     ap.add_argument("--capacity", type=int, help="pack mAh")
     ap.add_argument("--baud", type=int, default=57600)
+    ap.add_argument("--telemetry", choices=("lean", "all", "keep"), default="lean",
+                    help="autopilot telemetry rates on the brain link (fly.py --telemetry)")
     ap.add_argument("--link", choices=("mavlink", "udp", "none"), default="mavlink",
                     help="how detections come down: tunnelled through the radio (default) or UDP")
     ap.add_argument("--alt", type=float, default=40.0)
     ap.add_argument("--gcs", type=int, default=8080, help="GCS port (0 = no GCS)")
     ap.add_argument("--max-time", type=float)
     ap.add_argument("--speed", type=float, help="cruise m/s if fc_setup --speed was used (pre-flight checks it)")
-    ap.add_argument("--min-fps", type=float, default=2.5,
-                    help="pre-flight detector frame rate for GO (lower only for desktop tests)")
+    ap.add_argument("--min-fps", type=float, default=None,
+                    help="pre-flight detector frame rate for GO (default: from the search speed)")
+    ap.add_argument("--fleet", help="fleet file for the pre-flight settings check "
+                                    "(hardware/fleet_rakshakx.json = the parts list)")
     ap.add_argument("--profile", help="flight profile (default hardware/flight_profile.json if present)")
     ap.add_argument("--out", help="run folder (default runs/<date-time>)")
     ap.add_argument("--yes", action="store_true", help="no GO prompt (SITL / rehearsal)")

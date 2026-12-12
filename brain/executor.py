@@ -256,6 +256,7 @@ def _finish_task(drone):
     drone.release = None
     drone.release_h = None
     drone.surface_rel = 0.0
+    drone.surface_known = False
     drone.state = "DELIVER" if drone.queue else "SWEEP"
 
 
@@ -329,6 +330,7 @@ def _drop(drone, world, registry, dt, payload):
         # tells where the surface is, so release heights are measured from it
         surf = world.surface_alt(drone) if hasattr(world, "surface_alt") else None
         drone.surface_rel = surf if surf is not None else 0.0
+        drone.surface_known = surf is not None     # else the LiDAR may still find it lower down
         ws = world.wind_sigma() if hasattr(world, "wind_sigma") else None
         ch = release_height.choose(wind=wind, wind_sigma=ws)
         drone.release_h = ch.height

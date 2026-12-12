@@ -56,6 +56,9 @@ Real footage: `tools/footage_view.py` (what the detector sees in any video) and 
 
 Code map (what calls what, where to change things): [docs/CODE_MAP.md](docs/CODE_MAP.md).
 
+Our parts list (Pixhawk 6X, Pi 5, TF02-Pro, ELRS…): settings, Pi 5 detector speed and wiring in
+[docs/HARDWARE_FIT.md](docs/HARDWARE_FIT.md); frame design study and CAD (STEP) in [hardware/design/](hardware/design/README.md).
+
 Release height: the kit is dropped from the height worth the most (expected points vs time, wind-aware),
 and from wherever the drone can get to when 4 m is out of reach: [docs/RELEASE_HEIGHT.md](docs/RELEASE_HEIGHT.md).
 

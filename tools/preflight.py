@@ -17,6 +17,7 @@ Exit code 0 only if every drone is GO. Use it as the last step of the 5-minute s
 """
 
 import argparse
+import math
 import json
 import os
 import sys
@@ -27,15 +28,31 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import config  # noqa: E402
 from flight import fc_params as fp  # noqa: E402
 from flight import fix_wire  # noqa: E402
-from tools.fc_setup import fleet_battery, read_all  # noqa: E402
+from tools.fc_setup import fleet_info, read_all  # noqa: E402
 
 PREARM_BIT = 0x10000000          # MAV_SYS_STATUS_PREARM_CHECK
 
 
-MIN_FPS = 2.5            # detector frames/s needed for GO (main() may lower it for desktop tests)
+MIN_FPS = None           # detector frames/s needed for GO; None = from the search speed (fps_needed)
 SPEED = None             # WP_SPD the autopilots were set to (fc_setup --speed); None = default 10
 
-def check_drone(m, did, k, n, cells, cap, agent_udp=None, link="mavlink", listen_s=6.0):
+def along_track_m(alt=None):
+    """Ground length of one camera frame along the flight direction (40 m: 29 m)."""
+    alt = alt or config.SCOUT_ALT
+    across = 2 * alt * math.tan(math.radians(config.CAM_HFOV_DEG / 2))
+    return across * config.CAM_H / config.CAM_W
+
+
+def fps_needed(speed_ms, alt=None):
+    """Frames/s so every point on the ground is seen in VIEWS_MIN frames."""
+    return config.VIEWS_MIN * speed_ms / along_track_m(alt)
+
+
+def max_search_speed(fps, alt=None):
+    return fps * along_track_m(alt) / config.VIEWS_MIN
+
+
+def check_drone(m, did, k, n, cells, cap, agent_udp=None, link="mavlink", listen_s=6.0, hw=None):
     from pymavlink import mavutil
     mav = mavutil.mavlink
     res = {}
@@ -102,7 +119,7 @@ def check_drone(m, did, k, n, cells, cap, agent_udp=None, link="mavlink", listen
     else:
         res["battery"] = (True, f"{batt:.2f} V (give --cells or fill hardware/fleet.json to check)")
     params = read_all(m, timeout=30)
-    rows = fp.compare(fp.settings_for(k, n, cells, cap, speed=SPEED), params)
+    rows = fp.compare(fp.settings_for(k, n, cells, cap, speed=SPEED, hw=hw), params)
     # informational: release height (brain/release_height.py) needs the EKF wind
     # estimate, which a multicopter only makes with drag fusion; without it every
     # kit goes from RELEASE_ALT, and a downward radar/lidar measures the surface
@@ -123,9 +140,15 @@ def check_drone(m, did, k, n, cells, cap, agent_udp=None, link="mavlink", listen
         res["perception"] = (False, f"no drone-agent status over {link} (is rakshak-agent@{did} running?)")
     else:
         fps = st.get("fps")
-        ok = st["state"] == "ok" and (fps is None or fps >= MIN_FPS)
-        res["perception"] = (ok, f"{st['state']}, model {st['model'] or '?'}, "
-                                 f"{st['frames']} frames" + (f", {fps:.2f} fps" if fps is not None else ""))
+        need = MIN_FPS if MIN_FPS is not None else fps_needed(SPEED or 10.0)
+        ok = st["state"] == "ok" and (fps is None or fps >= need)
+        msg = (f"{st['state']}, model {st['model'] or '?'}, "
+               f"{st['frames']} frames" + (f", {fps:.2f} fps" if fps is not None else ""))
+        if fps is not None:
+            msg += (f" (need {need:.2f} at {SPEED or 10.0:g} m/s; this detector allows up to "
+                    f"{max_search_speed(fps):.1f} m/s"
+                    + (f" -> fc_setup --speed {max_search_speed(fps):.0f}" if fps < need else "") + ")")
+        res["perception"] = (ok, msg)
         # informational: a missing switch or video link does not block the flight
         res["kit switch"] = (True, "no sensor fitted (jams found by the camera only)"
                              if st.get("bay") is None else f"fitted, {st['bay']} kits counted out")
@@ -175,20 +198,22 @@ def main(argv=None):
     ap.add_argument("--baud", type=int, default=57600)
     ap.add_argument("--json", help="save the result here")
     ap.add_argument("--speed", type=float, help="cruise m/s set with fc_setup --speed (default 10)")
-    ap.add_argument("--min-fps", type=float, default=2.5,
-                    help="detector frame rate needed for GO (2.5 = scout at 40 m with the AI HAT; "
-                         "lower only for desktop tests on a CPU)")
+    ap.add_argument("--min-fps", type=float, default=None,
+                    help="detector frame rate needed for GO; default: enough for config.VIEWS_MIN "
+                         "looks at every point at the search speed (10 m/s at 40 m: 1.03 fps)")
+    ap.add_argument("--fleet", help="fleet file (default hardware/fleet.json); "
+                                    "hardware/fleet_rakshakx.json checks the parts-list settings too")
     a = ap.parse_args(argv)
     global MIN_FPS, SPEED
     MIN_FPS, SPEED = a.min_fps, a.speed
-    if MIN_FPS < 2.5:
+    if MIN_FPS is not None and MIN_FPS < fps_needed(SPEED or 10.0):
         print(f"NOTE: detector frame-rate limit lowered to {MIN_FPS} fps (desktop test, not for flight)")
     from pymavlink import mavutil
     import socket
     urls = a.connect.split(",")
     ids = a.ids.split(",") if a.ids else [f"D{i + 1}" for i in range(len(urls))]
     all_ids = [f"D{i + 1}" for i in range(a.n_drones)]
-    batt, _ = fleet_battery(all_ids)
+    batt, _ = fleet_info(all_ids, a.fleet)
     out, go_all, models = {}, True, set()
     if a.mission:
         from mission.mission_file import load
@@ -201,7 +226,7 @@ def main(argv=None):
         time.sleep(1.0)
     for url, did in zip(urls, ids):
         k = all_ids.index(did) if did in all_ids else ids.index(did)
-        cells, cap = batt.get(did, (None, None))
+        cells, cap, hw = batt.get(did, (None, None, None))
         cells, cap = a.cells or cells, a.capacity or cap
         sock = None
         if a.link == "udp":
@@ -210,7 +235,7 @@ def main(argv=None):
             sock.setblocking(False)
         m = mavutil.mavlink_connection(url, baud=a.baud, source_system=fp.BRAIN_SYSID,
                                        source_component=fp.BRAIN_COMPID)
-        res = check_drone(m, did, k, a.n_drones, cells, cap, agent_udp=sock, link=a.link)
+        res = check_drone(m, did, k, a.n_drones, cells, cap, agent_udp=sock, link=a.link, hw=hw)
         if a.link == "none":
             res.pop("perception", None)
         m.close()

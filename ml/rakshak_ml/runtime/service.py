@@ -153,7 +153,8 @@ def _run(cfg, drone, role, source, weights, height, max_frames, backend, res,
                 be = backend or load_backend(weights, imgsz=dc["tile"])
                 det = TiledDetector(be, train_gsd_cm=dc["train_gsd_cm"], tile=dc["tile"],
                                     overlap=dc["overlap"], conf=conf, iou=dc["nms_iou"],
-                                    seam_ios=dc["seam_ios"])
+                                    seam_ios=dc["seam_ios"],
+                                    whole_frame=bool(dc.get("whole_frame", False)))
                 model = _model_tag(weights)
                 # warm-up: the first inference loads graphs / allocates buffers
                 # and can take seconds -- do it before reporting "ok"

@@ -57,6 +57,10 @@ def main():
     ap.add_argument("--report", help="write geotags.csv / geojson / mission_report.json here")
     ap.add_argument("--baud", type=int, default=57600,
                     help="serial telemetry radios (SiK/RFD900 default 57600); ignored for tcp/udp")
+    ap.add_argument("--telemetry", choices=("lean", "all", "keep"), default="lean",
+                    help="autopilot telemetry on the brain's link: lean = only what the brain uses "
+                         "(4.5 kbit/s per drone, fits SiK / ExpressLRS MAVLink); all = every stream at "
+                         "10 Hz (80 kbit/s); keep = leave the rates alone (mavlink-router on the Pi)")
     ap.add_argument("--profile", help="real drone's speed / battery / leg times "
                     "(fieldtest.flight_log --profile); default hardware/flight_profile.json "
                     "if it exists. --mavlink only")
@@ -109,7 +113,8 @@ def main():
             ap.error("--mavlink needs --mission, or --home-lat and --home-lon (surveyed pad)")
         else:
             frame = ArenaFrame.from_home(args.home_lat, args.home_lon)
-        fc = MavlinkFlightController(args.mavlink.split(","), frame, baud=args.baud)
+        fc = MavlinkFlightController(args.mavlink.split(","), frame, baud=args.baud,
+                                     telemetry=args.telemetry)
         realtime = True
         if mission is not None:
             for did in fc.drone_ids():

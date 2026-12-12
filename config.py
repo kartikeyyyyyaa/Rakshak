@@ -85,6 +85,9 @@ MAX_SURVIVORS = 10
 CAM_W, CAM_H = 2304, 1296    # frame the perception service reports in
 CAM_HFOV_DEG = 66.0          # nominal until the lens is calibrated
 SCOUT_ALT = 40.0             # rakshak-ml model is trained at 40 m (2.25 cm/px)
+VIEWS_MIN = 3.0              # every ground point must be in >= 3 camera frames on a search pass
+                             # (P(detect) 1-(1-0.6)^3 = 0.94); pre-flight turns the measured
+                             # detector fps into the fastest search speed that keeps this
 CONFIRM_ALT = 15.0           # delivery-drone confirm stage (rakshak-ml "confirm")
 
 # --- Delivery (closed loop) ----------------------------------------------
